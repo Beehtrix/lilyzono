@@ -41,7 +41,7 @@ Mỗi thư mục trong [frontend](../../frontend/) là một tính năng, gồm 
 | [agent](../../frontend/agent/) | Thẻ Agent và lệnh gửi cho ChatGPT, Ollama, LM Studio, Claude Code, Gemini CLI qua app |
 | [editor](../../frontend/editor/) | Khung làm việc: trạng thái, form, chạy từng bước, phiên dàn chữ (`session`), sửa thoại, khung chữ, mask, so sánh, tìm và thay |
 | [batch](../../frontend/batch/) | Theo lô: hàng đợi và xuất nhiều chương |
-| [library](../../frontend/library/) | Tủ truyện: các bộ và chương trong một thư mục trên máy |
+| [library](../../frontend/library/) | Tab Tủ truyện: truyện trong một thư mục trên máy và truyện tìm được ở các nguồn trên mạng |
 | [companion](../../frontend/companion/) | Đồng hành: dịch trên cửa sổ khác và quét chương |
 | [page-worker](../../frontend/page-worker/) | Worker xử lý trọn một trang và nơi gọi nó: tìm chữ, đọc chữ, xóa chữ |
 | [detection](../../frontend/detection/) | Tìm khung thoại và chữ: HighRes, bố cục trang, chữ ngoài khung thoại |

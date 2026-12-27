@@ -74,7 +74,7 @@ LilyDive n'agit que dans Studio et ne contrôle aucun autre programme.
 5. **Typeset** place la traduction sur la page ; vous pouvez ensuite l'ajuster.
 6. **Exportez** un dossier de pages PNG ou PSD avec des calques séparés, un PDF ou un CBZ, ou enregistrez un projet LZP pour continuer plus tard.
 
-Lancez les étapes une par une, ou laissez **Translate page** les faire toutes pour une page ou pour toutes. **Batch** traite plusieurs chapitres à la suite. **Bookshelf** montre les bandes dessinées d'un dossier de votre ordinateur, avec leurs couvertures et une marque sur les chapitres déjà traduits.
+Lancez les étapes une par une, ou laissez **Translate page** les faire toutes pour une page ou pour toutes. **Batch** traite plusieurs chapitres à la suite. L'onglet **Bookshelf** montre les bandes dessinées d'un dossier de votre ordinateur, avec leurs couvertures et une marque sur les chapitres déjà traduits. Il cherche aussi des chapitres dans Pepper&Carrot et dans les catalogues OPDS que vous ajoutez, comme votre serveur Komga, et les télécharge pour les lire ou les retoucher.
 
 Pour ajuster à la main :
 

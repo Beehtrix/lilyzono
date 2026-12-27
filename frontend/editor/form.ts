@@ -1,4 +1,4 @@
-import { setStudioReading } from '../app-mode.js';
+import { isLibraryShown, setStudioReading } from '../app-mode.js';
 import { getUiLanguage, isFirstRun, onUiLanguageChange, t, tf, type UiLanguage } from '../i18n.js';
 import { readImageArchive, readProject } from '../project/project.js';
 import { createTypesetSession } from './session.js';
@@ -241,6 +241,7 @@ export function setupDropzone(
     const target = event.target as { closest?: (selector: string) => Element | null } | null;
     if (
       state.processing ||
+      isLibraryShown() ||
       event.defaultPrevented ||
       maybeById<HTMLDialogElement>('layer-dialog')?.open ||
       target?.closest?.('textarea, input:not([type="file"]), [contenteditable]:not([contenteditable="false"])')

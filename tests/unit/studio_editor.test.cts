@@ -385,6 +385,15 @@ test('Studio opens in editing; Read and the logo switch the canvas', () => {
   assert.equal(app.isStudioReading(), true);
   assert.deepEqual(changes, [true, false, true, false, true]);
 
+  // The bookshelf covers the pages and leaves Read as it was; whatever opens pages leaves the bookshelf.
+  const [workspace, library] = ['workspace', 'library'].map(id => fields.get(id));
+  const hidden = () => [workspace.hidden, library.hidden];
+  readTab.keydown({ key: 'ArrowLeft', preventDefault() {} });
+  assert.deepEqual([app.isLibraryShown(), ...hidden()], [true, true, false]);
+  assert.deepEqual(tabs(), [-1, -1, 'false', 'false']);
+  app.setStudioReading(true);
+  assert.deepEqual([app.isLibraryShown(), ...hidden()], [false, false, true]);
+  assert.equal(changes.length, 5);
 });
 
 test('TypesetSession.reset drops stale in-flight appends and invalidates mismatched pending page state', async () => {

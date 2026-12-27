@@ -147,6 +147,8 @@ function wayTo(element: HTMLElement, hidden = new Map<HTMLElement, boolean>()): 
     } else if (isHidden(at)) {
       // The tools of the project belong to a tab without being in its panel.
       const opener = at.dataset.tab ? maybeById(at.dataset.tab)
+        // Behind the bookshelf. Read has the same panel.
+        : at.id === 'workspace' ? maybeById('mode-edit-tab')
         : at.id && document.querySelector<HTMLElement>(`[aria-controls="${at.id}"]`);
       const edit = document.body.classList.contains('is-studio-reading') && !at.hidden && at.matches(NOT_IN_READ) ? maybeById('mode-edit-tab') : null;
       if (!opener && !edit) return undefined;

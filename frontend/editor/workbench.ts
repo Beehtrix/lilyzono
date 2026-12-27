@@ -1,4 +1,4 @@
-import { connectStudioReading, isStudioReading, setStudioReading } from '../app-mode.js';
+import { connectStudioReading, isLibraryShown, isStudioReading, setStudioReading } from '../app-mode.js';
 import { getUiLanguage, onUiLanguageChange, t, tf } from '../i18n.js';
 import { type CompareLayout } from './compare-picture.js';
 import { getPageEditor, type PageEditorHandle, type PageViewMode } from './session.js';
@@ -933,6 +933,8 @@ export function setupWorkbench(
       event.preventDefault();
       return;
     }
+    // The pages are behind the bookshelf; no key may change them there.
+    if (isLibraryShown()) return;
     // Before the text fields are left out: the zoom slider is one of them.
     if (event.key === 'Escape' && !event.defaultPrevented && getPageEditor(editedArticle)?.endCompare()) {
       event.preventDefault();

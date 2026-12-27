@@ -9,7 +9,7 @@ export type DiveRule = 'free' | 'confirm' | 'never';
 const NEVER = [
   '#dock-agent-panel, #dock-agent-panel *, #dock-agent, #lily-dive-toggle, .lily-dive, .lily-dive *',
   // The key field is a plain text field while the user has it shown.
-  '#api-key, input[type="password"], input[type="file"], #api-key-toggle, #api-key-clear, #api-key-session-only, #api-base-url',
+  '#api-key, input[type="password"], input[type="file"], #api-key-toggle, #api-key-clear, #api-key-session-only, #api-base-url, .studio-library-login input',
   '[data-sign-in], a[href], [data-cors-server], #brand-home, #window-translate, #app-update-reload, #app-update-dismiss',
 ].join(', ');
 
@@ -39,7 +39,7 @@ const AUTO = [
   '#local-typeset-results *, #dock-edit-panel *, .text-style-bar *, #canvas-mask-bar *, #canvas-toolrail *, #layer-dialog *',
   '#studio-find-panel *, #studio-quality-panel *, #studio-names-panel *, #studio-memory-panel *',
   '#studio-batch-open, #studio-batch-close, #studio-batch-start, #studio-batch-stop, #studio-batch-retry, #studio-batch-save',
-  '#studio-library-open, #studio-library-close, #studio-library-back, #studio-library-search, .studio-library-series, #studio-library-pick',
+  '#studio-library-back, #studio-library-search, #studio-library-filter, #studio-library-sort, .studio-library-series, .studio-library-open, #studio-library-pick',
   '#studio-batch-action, #studio-batch-target, #studio-batch-format',
   '#api-provider, #api-model, #api-model-custom, #api-timeout, #api-test-connection, #scan-auto-open, #scan-translate, #welcome-sample-btn',
 ].join(', ');

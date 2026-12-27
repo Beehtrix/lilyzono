@@ -41,7 +41,7 @@ Every folder in [frontend](../../frontend/) is one feature, with both its interf
 | [agent](../../frontend/agent/) | The Agent tab and the commands sent to ChatGPT, Ollama, LM Studio, Claude Code and Gemini CLI through the app |
 | [editor](../../frontend/editor/) | The workspace: state, forms, running each step, the lettering session (`session`), editing dialogue, text boxes, masks, comparing, find and replace |
 | [batch](../../frontend/batch/) | Batch: the queue and exporting several chapters |
-| [library](../../frontend/library/) | The bookshelf: series and chapters in a folder of the computer |
+| [library](../../frontend/library/) | The bookshelf tab: comics in a folder of the computer, and those found in web sources |
 | [companion](../../frontend/companion/) | Companion: translating over another window and scanning a chapter |
 | [page-worker](../../frontend/page-worker/) | The worker that processes a whole page and what calls it: finding, reading and removing text |
 | [detection](../../frontend/detection/) | Finding balloons and text: HighRes, page layout, text outside balloons |

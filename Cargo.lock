@@ -1608,6 +1608,7 @@ dependencies = [
  "natord",
  "rfd",
  "ring",
+ "roxmltree",
  "serde",
  "serde_json",
  "sha2",

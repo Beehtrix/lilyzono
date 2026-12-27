@@ -21,6 +21,8 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2-zli
 [target.'cfg(windows)'.dependencies]
 # The bookshelf: the first page of a chapter, "2" before "10".
 natord = "1"
+# Its catalogs (OPDS) are XML.
+roxmltree = "0.21"
 # Exports: the Downloads folder and the dialog that picks another one.
 dirs = "7"
 rfd = { version = "0.18", default-features = false }

@@ -9,13 +9,13 @@ function client(answers) {
   const calls = [];
   const app = runInNewContext(`${bundle}\nfrontend;`, {
     File, URL, URLSearchParams, document: { addEventListener() {} }, window: { location: { href: 'http://localhost/' } },
-    async fetch(address, { method }) {
+    async fetch(address, { method, body }) {
       const url = new URL(address);
       assert.equal(url.origin, 'https://lilyzono-library.localhost');
       assert.equal(method, 'POST');
       const action = url.pathname.slice(1), query = Object.fromEntries(url.searchParams);
       calls.push([action, query]);
-      return answers[action](query);
+      return answers[action](query, body);
     },
   });
   return { app, calls };
@@ -53,4 +53,28 @@ test('a chapter comes as its files in the order the app gives, and a refusal giv
   await assert.rejects(app.markTranslated('A/1', true), { message: 'Không đọc được: The disk is full.' });
   await assert.rejects(app.markTranslated('A/1', false));
   assert.deepEqual(calls.slice(-2), [['mark', { path: 'A/1', translated: '1' }], ['mark', { path: 'A/1' }]]);
+});
+
+test('a new chapter goes over page by page and leaves nothing behind when it fails', async () => {
+  const received = [];
+  const answers = {
+    add: () => Response.json({ add: 4 }),
+    part: ({ page = '', type = '' }, body) => { received.push(`${page}${type}:${body.byteLength}`); return Response.json(null); },
+    keep: () => Response.json({ path: 'A/1' }),
+    drop: () => Response.json(null),
+  };
+  const { app, calls } = client(answers);
+  assert.equal(await app.addChapter([new File(['abc'], 'b.png'), new File(['de'], 'a.JPG')], 'A', '1'), 'A/1');
+  assert.equal(await app.addChapter([new File([new Uint8Array(9 * 1024 * 1024)], '1.cbz')], 'A', '2'), 'A/1');
+  assert.deepEqual(received, ['1png:3', '2JPG:2', `:${8 * 1024 * 1024}`, `:${1024 * 1024}`]);
+  answers.keep = () => Response.json({ problem: 'format', detail: '' });
+  await assert.rejects(app.addChapter([new File(['x'], '1.zip')], 'A', '1'), { message: 'Không có trang truyện nào trong tệp này.' });
+  assert.deepEqual(calls.at(-1), ['drop', { add: '4' }]);
+});
+
+test('the series of a file is guessed from its name', () => {
+  const { app } = client({});
+  for (const [name, series] of [['One Piece 12', 'One Piece'], ['Đêm trăng - Chương 3.5', 'Đêm trăng'], ['Moon_vol.02', 'Moon'], ['月 第10話', '月'], ['1984', '1984'], ['Extra', 'Extra']]) {
+    assert.equal(app.seriesOf(name), series);
+  }
 });

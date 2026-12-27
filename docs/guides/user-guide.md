@@ -2,7 +2,7 @@
 
 **English** · [Tiếng Việt](huong-dan-su-dung.md)
 
-Lilyzono translates, cleans and letters your own comic files on a Windows computer. It has no comic library or catalogue.
+Lilyzono translates, cleans and letters your own comic files on a Windows computer. It has no comic catalogue of its own; the [bookshelf](#bookshelf) shows your comics and what your sources offer.
 
 [Download for Windows](https://github.com/lilyzono-world/lilyzono/releases/latest) · [Installing the app](../../README.md#install) · [Report a problem](https://github.com/lilyzono-world/lilyzono/issues/new/choose)
 
@@ -85,15 +85,34 @@ Press `?` for all keyboard shortcuts.
 
 ## Bookshelf
 
-**Bookshelf**, beside **Edit** in the top bar, shows the comics in one folder on your computer. Press **Choose comic folder…** the first time; the app remembers it and reads it again each time you open the shelf, so new chapters are there.
+**Bookshelf** is the tab beside **Read** and **Edit**. It has two sides, **On this PC** and **Find online**.
+
+### On this PC
+
+Press **Choose comic folder…** the first time. The app remembers the folder and reads it again each time you open the tab, so new chapters are there.
 
 - Each folder in it is a series. A chapter is a folder of pictures or a CBZ, ZIP or PDF file, also inside volume folders. A folder with nothing but pages is a one-shot with a cover of its own. If you choose the folder of a single series, its chapters are shown under the name of that folder.
 - The cover is a picture named `cover`, `folder` or `poster` beside the chapters, or else the first page. A series of PDF files shows its first letter.
-- The search takes words from the series and the chapter, with or without accents: `moon 12`.
-- **Open** puts the chapter in the Studio in place of the pages that are open, after asking. To translate several, tick them, or press **Select chapters not translated yet**, then add them to **Batch**.
+- The search takes words from the series and the chapter, with or without accents: `moon 12`. The lists beside it show only translated or untranslated chapters, and sort by name or newest first.
+- **Read** and **Edit** open the chapter in that tab. If other pages with work on them are open, the app asks first.
+- To translate several chapters, tick them, or press **Select chapters not translated yet**, then add them to **Batch**.
 - A chapter is marked **Translated** when you export it as PNG, PSD or PDF from the Studio with every page done, or export it from Batch after **Translate and typeset**. Click the mark to change it yourself.
+- **Add files…**, **Add folder…** or dropping them on the tab copies comics into the folder. The originals stay as they are, and a chapter whose name is taken gets a number: nothing is replaced.
 
-The app only reads this folder and changes nothing in it. The bookshelf does not search or download comics from the internet.
+### Find online
+
+Type a title and press Enter. Each source shows the series it has; open one to see how many chapters there are. For each chapter:
+
+- **Read** or **Edit** downloads it to the shelf and opens it.
+- **Download raw** only downloads it. Tick several, or press **Select chapters not on the shelf**, to download them one after another. The list at the bottom shows how far each one is and can cancel it.
+
+The sources are:
+
+- [Pepper&Carrot](https://www.peppercarrot.com) by David Revoy, a comic under the CC BY 4.0 licence, in Japanese, Chinese, Korean and English. It is always there.
+- OPDS catalogs you add with **Add source…**: your own Komga, Kavita or Calibre server, or any other OPDS 1.2 address. A name and password are kept on this computer, encrypted by Windows, and sent only to that server.
+- **From a link…** takes a link that leads straight to a CBZ, ZIP or PDF file.
+
+The app does not take pictures out of web pages, so the address of a reading site does not work here. CBR, RAR and EPUB files cannot be opened. A file can have up to 384 MB. Your search goes only to the sources searched, and only when you press Enter or open **Find online**. Download what you have the right to use.
 
 ## Several chapters
 

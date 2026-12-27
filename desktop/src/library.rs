@@ -4,19 +4,27 @@
 //! chapters the folder holds, for a small cover of each series, and for the
 //! files of a chapter the user opens. The folder is chosen in a Windows dialog,
 //! never by the page, and only pictures and chapter files inside it are read.
-//! Nothing in it is changed: the folder and the chapters marked as translated
-//! are kept in `%LOCALAPPDATA%\Lilyzono\library.json`.
+//! New chapters are added to it (library/add.rs), from files the user drops or
+//! from catalogs on the web (library/sources.rs); what is there is never changed
+//! or removed. The folder, the catalogs and the chapters marked as translated are
+//! kept in `%LOCALAPPDATA%\Lilyzono\library.json`.
+
+mod add;
+mod catalog;
+mod sources;
+mod web;
 
 use crate::route::{self, Answer, Pick, Reply, failed, refuse};
 use lilyzono_pipeline::project::{image_archive_mime, is_supported_archive_image_entry};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs, io,
     io::{Cursor, Read},
     path::{Component, Path, PathBuf},
-    sync::{Mutex, PoisonError},
+    sync::{Arc, Mutex, PoisonError},
+    time::UNIX_EPOCH,
 };
 
 pub const SCHEME: &str = "lilyzono-library";
@@ -35,6 +43,10 @@ struct Saved {
     folder: Option<PathBuf>,
     /// Full paths, so choosing another folder and coming back loses nothing.
     translated: BTreeSet<PathBuf>,
+    /// The catalogs the user added.
+    sources: Vec<sources::Source>,
+    /// Where chapters from the web are, by source and address.
+    origins: BTreeMap<String, PathBuf>,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -46,6 +58,8 @@ struct Chapter {
     /// Pictures in a folder; unknown for a file until it is opened.
     pages: Option<usize>,
     translated: bool,
+    /// When it came on the shelf, in seconds since 1970.
+    added: u64,
     /// The pages in reading order, or the one CBZ, ZIP or PDF.
     #[serde(skip)]
     files: Vec<PathBuf>,
@@ -64,6 +78,9 @@ pub struct Library {
     saved: Mutex<Saved>,
     /// Covers are made one at a time: a shelf asks for many at once.
     drawing: Mutex<()>,
+    /// Chapters Studio is sending, by number.
+    adding: Mutex<(u32, BTreeMap<u32, add::Staged>)>,
+    web: sources::Web,
 }
 
 /// What one folder holds, in reading order.
@@ -184,6 +201,7 @@ impl Walk<'_> {
             path: relative(self.root, path),
             pages: folder.then_some(files.len()),
             translated: self.translated.contains(path),
+            added: added(path),
             files,
         }
     }
@@ -287,6 +305,15 @@ fn relative(base: &Path, path: &Path) -> String {
     names.join("/")
 }
 
+/// When a folder was made or a file was copied here; 0 when Windows does not say.
+fn added(path: &Path) -> u64 {
+    fs::metadata(path)
+        .and_then(|data| data.created())
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |since| since.as_secs())
+}
+
 /// A small JPEG of a page.
 fn thumbnail(bytes: &[u8]) -> image::ImageResult<Vec<u8>> {
     let page = image::ImageReader::new(Cursor::new(bytes))
@@ -327,6 +354,8 @@ impl Library {
             pick,
             saved: Mutex::new(saved),
             drawing: Mutex::default(),
+            adding: Mutex::default(),
+            web: sources::Web::default(),
         }
     }
 
@@ -482,8 +511,61 @@ impl Library {
         Ok(Answer::Json(json!(null)))
     }
 
-    fn handle(&self, method: &str, action: &str, query: &str) -> Reply {
-        let path = route::query(query, "path");
+    fn adding(&self) -> std::sync::MutexGuard<'_, (u32, BTreeMap<u32, add::Staged>)> {
+        self.adding.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Begins a chapter whose files Studio sends.
+    fn add(&self) -> Reply {
+        let staged = add::Staged::new(&self.folder()?).map_err(failed)?;
+        let mut adding = self.adding();
+        adding.0 += 1;
+        let id = adding.0;
+        adding.1.insert(id, staged);
+        Ok(Answer::Json(json!({ "add": id })))
+    }
+
+    /// Adds to page `page` of the chapter, or to its one CBZ, ZIP or PDF.
+    fn part(&self, id: u32, page: Option<usize>, extension: &str, part: &[u8]) -> Reply {
+        let adding = self.adding();
+        let staged = adding.1.get(&id).ok_or((404, "No such chapter".into()))?;
+        let file = match page {
+            Some(page) => staged.page(page, extension),
+            None => Some(staged.archive()),
+        };
+        let file = file.ok_or((400, "Bad file type".to_string()))?;
+        let done = add::Staged::append(&file, part, FILE_LIMIT);
+        Ok(Answer::Json(
+            done.map_or_else(|p| json!(p), |()| json!(null)),
+        ))
+    }
+
+    fn keep(&self, id: u32, series: &str, chapter: &str) -> Reply {
+        let staged = self.adding().1.remove(&id);
+        let staged = staged.ok_or((404, "No such chapter".to_string()))?;
+        let folder = self.folder()?;
+        Ok(Answer::Json(match staged.keep(series, chapter) {
+            Ok(place) => json!({ "path": relative(&folder, &place) }),
+            Err(problem) => json!(problem),
+        }))
+    }
+
+    /// Shows a series or chapter in Explorer.
+    fn show(&self, path: &str) -> Reply {
+        let full = self.inside(path)?;
+        let folder = match full.is_dir() {
+            true => Some(full.as_path()),
+            false => full.parent(),
+        };
+        crate::save::show(folder.unwrap_or(&full));
+        Ok(Answer::Json(json!(null)))
+    }
+
+    fn handle(self: &Arc<Self>, method: &str, action: &str, query: &str, body: &[u8]) -> Reply {
+        let value = |key: &str| route::query(query, key);
+        let text = |key: &str| value(key).unwrap_or_default();
+        let id = || text("add").parse().unwrap_or(0);
+        let path = value("path");
         let path = || path.as_deref().ok_or((400, "No path".to_string()));
         match (method, action) {
             ("OPTIONS", _) => Ok(Answer::Json(json!(null))),
@@ -496,25 +578,53 @@ impl Library {
                 let translated = route::query(query, "translated").as_deref() == Some("1");
                 self.mark(path()?, translated)
             }
+            ("POST", "/show") => self.show(path()?),
+            ("POST", "/add") => self.add(),
+            ("POST", "/part") => {
+                let page = value("page").and_then(|page| page.parse().ok());
+                self.part(id(), page, &text("type"), body)
+            }
+            ("POST", "/keep") => self.keep(id(), &text("series"), &text("chapter")),
+            ("POST", "/drop") => {
+                self.adding().1.remove(&id());
+                Ok(Answer::Json(json!(null)))
+            }
+            ("POST", "/sources") => self.sources(),
+            ("POST", "/source") => self.add_source(body),
+            ("POST", "/unsource") => self.remove_source(&text("source")),
+            ("POST", "/browse") => self.browse(
+                &text("source"),
+                value("open").as_deref(),
+                value("search").as_deref(),
+            ),
+            ("GET", "/picture") => self.picture(&text("source"), &text("url")),
+            ("POST", "/download") => self.download(
+                &text("source"),
+                &text("get"),
+                &text("series"),
+                &text("chapter"),
+            ),
+            ("POST", "/downloads") => self.downloads(),
+            ("POST", "/cancel") => self.cancel(&text("id")),
             _ => Err((404, "Not found".into())),
         }
     }
 }
 
 /// `home`: the app's own folder; `window`: the handle of its main window.
-pub fn create(home: &Path, window: isize) -> std::sync::Arc<Library> {
+pub fn create(home: &Path, window: isize) -> Arc<Library> {
     let file = home.join("library.json");
-    std::sync::Arc::new(Library::new(file, route::folder_dialog(window)))
+    Arc::new(Library::new(file, route::folder_dialog(window)))
 }
 
 pub fn serve(
-    library: &std::sync::Arc<Library>,
+    library: &Arc<Library>,
     request: wry::http::Request<Vec<u8>>,
     responder: wry::RequestAsyncResponder,
 ) {
-    let library = std::sync::Arc::clone(library);
-    route::serve(request, responder, move |method, path, query, _| {
-        library.handle(method, path, query)
+    let library = Arc::clone(library);
+    route::serve(request, responder, move |method, path, query, body| {
+        library.handle(method, path, query, body)
     });
 }
 
@@ -530,7 +640,7 @@ mod tests {
         fs::write(path, bytes).unwrap();
     }
 
-    fn page(width: u32, height: u32) -> Vec<u8> {
+    pub(super) fn page(width: u32, height: u32) -> Vec<u8> {
         let mut bytes = Vec::new();
         image::RgbImage::from_pixel(width, height, image::Rgb([200, 30, 30]))
             .write_to(&mut Cursor::new(&mut bytes), image::ImageFormat::Png)
@@ -538,7 +648,7 @@ mod tests {
         bytes
     }
 
-    fn cbz(names: &[(&str, &[u8])]) -> Vec<u8> {
+    pub(super) fn cbz(names: &[(&str, &[u8])]) -> Vec<u8> {
         let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
         for (name, bytes) in names {
             zip.start_file(*name, zip::write::SimpleFileOptions::default())
@@ -549,15 +659,15 @@ mod tests {
     }
 
     /// A library whose dialog returns `home/comics`.
-    fn library(home: &Path) -> Library {
+    pub(super) fn library(home: &Path) -> Arc<Library> {
         let chosen = home.join("comics");
-        Library::new(
+        Arc::new(Library::new(
             home.join("library.json"),
             Box::new(move |_| chosen.is_dir().then(|| chosen.clone())),
-        )
+        ))
     }
 
-    fn json(reply: Reply) -> Value {
+    pub(super) fn json(reply: Reply) -> Value {
         match reply {
             Ok(Answer::Json(value)) => value,
             Ok(Answer::Bytes(..)) => panic!("bytes"),
@@ -565,16 +675,16 @@ mod tests {
         }
     }
 
-    fn post(library: &Library, action: &str, path: &str) -> Reply {
+    pub(super) fn post(library: &Arc<Library>, action: &str, path: &str) -> Reply {
         let query: String = url::form_urlencoded::Serializer::new(String::new())
             .append_pair("path", path)
             .finish();
-        library.handle("POST", action, &query)
+        library.handle("POST", action, &query, b"")
     }
 
     /// "Series: chapter (pages), …" for each series.
-    fn shelf(library: &Library) -> Vec<String> {
-        let list = json(library.handle("POST", "/list", ""));
+    pub(super) fn shelf(library: &Arc<Library>) -> Vec<String> {
+        let list = json(library.handle("POST", "/list", "", b""));
         let series = list["series"].as_array().unwrap().iter();
         series
             .map(|series| {
@@ -622,10 +732,13 @@ mod tests {
         }
         let library = library(home.path());
         assert_eq!(
-            json(library.handle("POST", "/list", "")),
+            json(library.handle("POST", "/list", "", b"")),
             json!({ "folder": null })
         );
-        assert_eq!(json(library.handle("POST", "/choose", ""))["chosen"], true);
+        assert_eq!(
+            json(library.handle("POST", "/choose", "", b""))["chosen"],
+            true
+        );
         let mut found = shelf(&library);
         found.sort();
         assert_eq!(
@@ -666,7 +779,7 @@ mod tests {
             put(&home.path().join("comics"), path, b"x");
         }
         let library = library(home.path());
-        json(library.handle("POST", "/choose", ""));
+        json(library.handle("POST", "/choose", "", b""));
         assert_eq!(
             shelf(&library),
             ["comics: Chapter 3 (null), Chapter 2 (1), Chapter 10 (1)"]
@@ -680,14 +793,14 @@ mod tests {
         put(&root, "A/1/1.png", b"x");
         put(&root, "A/2/1.png", b"x");
         let library = library(home.path());
-        json(library.handle("POST", "/choose", ""));
-        json(library.handle("POST", "/mark", "path=A%2F2&translated=1"));
+        json(library.handle("POST", "/choose", "", b""));
+        json(library.handle("POST", "/mark", "path=A%2F2&translated=1", b""));
         let marks = || {
-            let list = json(self::library(home.path()).handle("POST", "/list", ""));
+            let list = json(self::library(home.path()).handle("POST", "/list", "", b""));
             [0, 1].map(|i| list["series"][0]["chapters"][i]["translated"].clone())
         };
         assert_eq!(marks(), [false, true]);
-        json(library.handle("POST", "/mark", "path=A%2F2"));
+        json(library.handle("POST", "/mark", "path=A%2F2", b""));
         assert_eq!(marks(), [false, false]);
         assert_eq!(fs::read_dir(root.join("A/2")).unwrap().count(), 1);
     }
@@ -710,8 +823,8 @@ mod tests {
         );
         put(&root, "C/1.pdf", b"%PDF");
         let library = library(home.path());
-        json(library.handle("POST", "/choose", ""));
-        let list = json(library.handle("POST", "/list", ""));
+        json(library.handle("POST", "/choose", "", b""));
+        let list = json(library.handle("POST", "/list", "", b""));
         let mut covers = Vec::new();
         for series in list["series"].as_array().unwrap() {
             let Some(path) = series["cover"].as_str() else {
@@ -719,7 +832,8 @@ mod tests {
                 continue;
             };
             let query = format!("path={}", path.replace('/', "%2F"));
-            let Ok(Answer::Bytes(kind, bytes)) = library.handle("GET", "/cover", &query) else {
+            let Ok(Answer::Bytes(kind, bytes)) = library.handle("GET", "/cover", &query, b"")
+            else {
                 panic!("no cover");
             };
             assert_eq!(kind, "image/jpeg");
@@ -744,7 +858,7 @@ mod tests {
                 .map(|(status, _)| status)
         };
         assert_eq!(status("A/1.png"), Some(404), "nothing chosen yet");
-        json(library.handle("POST", "/choose", ""));
+        json(library.handle("POST", "/choose", "", b""));
         assert_eq!(status("A/1.png"), None);
         let absolute = home.path().join("secret.png");
         for path in [
@@ -759,7 +873,11 @@ mod tests {
         ] {
             assert_eq!(status(path), Some(400), "{path}");
         }
-        assert!(library.handle("GET", "/file", "path=A%2F1.png").is_err());
+        assert!(
+            library
+                .handle("GET", "/file", "path=A%2F1.png", b"")
+                .is_err()
+        );
     }
 
     #[test]
@@ -768,14 +886,107 @@ mod tests {
         let root = home.path().join("comics");
         put(&root, "A/1.png", b"x");
         let library = library(home.path());
-        json(library.handle("POST", "/choose", ""));
+        json(library.handle("POST", "/choose", "", b""));
         fs::rename(&root, home.path().join("away")).unwrap();
-        let list = json(library.handle("POST", "/list", ""));
+        let list = json(library.handle("POST", "/list", "", b""));
         assert!(list["folder"].as_str().unwrap().ends_with("comics"));
         assert!(!list["problem"].as_str().unwrap().is_empty());
         // The dialog now returns nothing, which changes nothing.
-        assert_eq!(json(library.handle("POST", "/choose", ""))["chosen"], false);
+        assert_eq!(
+            json(library.handle("POST", "/choose", "", b""))["chosen"],
+            false
+        );
         fs::rename(home.path().join("away"), &root).unwrap();
         assert_eq!(shelf(&library), ["comics: A (1)"]);
+    }
+
+    #[test]
+    fn new_chapters_are_added_whole_and_replace_nothing() {
+        let home = tempfile::tempdir().unwrap();
+        let root = home.path().join("comics");
+        put(&root, "A/1/1.png", b"old");
+        let library = library(home.path());
+        assert_eq!(library.add().err().map(|(status, _)| status), Some(404));
+        json(library.handle("POST", "/choose", "", b""));
+        let add = |series: &str, chapter: &str, parts: &[(&str, &[u8])]| {
+            let id = json(library.handle("POST", "/add", "", b""))["add"].to_string();
+            for (query, part) in parts {
+                let reply =
+                    json(library.handle("POST", "/part", &format!("add={id}&{query}"), part));
+                assert_eq!(reply, Value::Null);
+            }
+            let query: String = url::form_urlencoded::Serializer::new(String::new())
+                .extend_pairs([
+                    ("add", id.as_str()),
+                    ("series", series),
+                    ("chapter", chapter),
+                ])
+                .finish();
+            let reply = json(library.handle("POST", "/keep", &query, b""));
+            reply["path"]
+                .as_str()
+                .or(reply["problem"].as_str())
+                .unwrap()
+                .to_string()
+        };
+        let comic = cbz(&[("1.png", b"x")]);
+        let (start, rest) = comic.split_at(10);
+        assert_eq!(
+            add(
+                "A",
+                "1",
+                &[
+                    ("page=1&type=PNG", b"ne"),
+                    ("page=1&type=PNG", b"w"),
+                    ("page=2&type=jpg", b"x")
+                ]
+            ),
+            "A/1 (2)"
+        );
+        assert_eq!(fs::read(root.join("A/1/1.png")).unwrap(), b"old");
+        assert_eq!(fs::read(root.join("A/1 (2)/0001.png")).unwrap(), b"new");
+        assert_eq!(
+            add(
+                "B/..",
+                "2: end?",
+                &[("type=zip", start), ("type=zip", rest)]
+            ),
+            "B_/2_ end_.cbz"
+        );
+        assert_eq!(
+            add("B_", "2: end?", &[("type=zip", &comic)]),
+            "B_/2_ end_ (2).cbz"
+        );
+        // Names the shelf would pass over, or take for the pages of the series.
+        assert_eq!(
+            add(".hack", "Part 1", &[("page=1&type=png", b"x")]),
+            "_.hack/_Part 1"
+        );
+        assert_eq!(add("C", "1", &[("", b"not a comic")]), "format");
+        assert_eq!(add("C", "1", &[]), "format");
+        assert_eq!(add(" ", "1", &[("page=1&type=png", b"x")]), "name");
+        let id = json(library.handle("POST", "/add", "", b""))["add"].to_string();
+        assert!(
+            library
+                .handle("POST", "/part", &format!("add={id}&page=1&type=exe"), b"x")
+                .is_err()
+        );
+        json(library.handle("POST", "/drop", &format!("add={id}"), b""));
+        let mut left: Vec<_> = fs::read_dir(&root)
+            .unwrap()
+            .map(|e| name_of(&e.unwrap().path()))
+            .collect();
+        left.sort();
+        assert_eq!(left, ["A", "B_", "_.hack"]);
+        let mut found = shelf(&library);
+        found.sort();
+        assert_eq!(
+            found,
+            [
+                "A: 1 (1), 1 (2) (2)",
+                "B_: 2_ end_ (2) (null), 2_ end_ (null)",
+                "_.hack: _Part 1 (1)"
+            ]
+        );
     }
 }

@@ -218,8 +218,7 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
       const state = await cdp.evaluate(`(() => {
         const tabs = document.querySelector('.app-mode-tabs');
         const rect = tabs.getBoundingClientRect();
-        const shelf = document.querySelector('#studio-library-open').getBoundingClientRect();
-        const header = tabs.closest('.header-inner');
+        const header = tabs.parentElement;
         const right = header.getBoundingClientRect().right - parseFloat(getComputedStyle(header).paddingRight);
         if (innerWidth <= 760) {
           const discord = header.querySelector('#join-discord').getBoundingClientRect();
@@ -230,9 +229,9 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
           }
         }
         return { labels: [...tabs.children].map(el => el.textContent.trim()),
-          shelfBeside: shelf.left >= rect.right && shelf.left - rect.right < 12, rightAligned: Math.abs(shelf.right - right) <= 1, topRow: rect.top < document.querySelector('#brand-home').getBoundingClientRect().bottom };
+          rightAligned: Math.abs(rect.right - right) <= 1, topRow: rect.top < document.querySelector('#brand-home').getBoundingClientRect().bottom };
       })()`);
-      assert.deepEqual(state, { labels: ['Đọc', 'Chỉnh sửa'], shelfBeside: true, rightAligned: true, topRow: true });
+      assert.deepEqual(state, { labels: ['Đọc', 'Chỉnh sửa', 'Tủ truyện'], rightAligned: true, topRow: true });
     };
     await checkModeSwitch();
 
@@ -1886,31 +1885,53 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
     assert.deepEqual(await cdp.evaluate(`(async () => {
       // Stands in for the app's own reader (desktop/src/library.rs).
       const realFetch = window.fetch, asked = [];
-      const chapter = (name, pages, translated) => ({ name, path: 'Đêm trăng/' + name, pages, translated });
+      const chapter = (name, pages, translated, added) => ({ name, path: 'Đêm trăng/' + name, pages, translated, added });
+      const web = title => ({ title, author: '', cover: null, count: null, open: null, get: null, unsupported: false, path: null });
+      let downloads = [];
+      const answers = {
+        '/list': () => ({ folder: 'D:\\\\Truyen', unreadable: 0, series: [
+          { name: 'Đêm trăng', cover: null, chapters: [chapter('Chương 10', null, false, 9), chapter('Chương 2', 20, true, 1), chapter('Chương 3', 18, false, 1)] },
+          { name: 'Bão', cover: null, chapters: [chapter('Chương 1', 9, false, 5)] },
+        ] }),
+        '/sources': () => [{ id: 'pepper', name: 'Pepper' }, { id: '1', name: 'Komga', url: 'http://nas:8080/opds' }],
+        '/browse': query => query.get('source') === '1' ? { problem: 'login', detail: '' }
+          : query.get('open') === 'p2' ? { title: '', next: null, total: null, entries: [{ ...web('Ch 3'), get: 'g3' }, { ...web('Ch 4'), unsupported: true }] }
+          : query.get('open') ? { title: '', next: 'p2', total: 3, entries: [{ ...web('Ch 1'), get: 'g1', path: 'Gió/Ch 1' }, { ...web('Ch 2'), get: 'g2' }] }
+          : { title: '', next: null, total: null, entries: [{ ...web('Gió'), open: 'gio', count: 3 }] },
+        '/download': query => { downloads.push({ id: downloads.length + 1, source: 'pepper', get: query.get('get'), series: query.get('series'), chapter: query.get('chapter'),
+          state: 'done', received: 1, total: 1, problem: null, path: 'Gió/' + query.get('chapter') }); return { id: 1 }; },
+        '/downloads': () => downloads,
+      };
       window.fetch = async (address, options) => {
         const url = new URL(address, location.href);
         if (url.host !== 'lilyzono-library.localhost') return realFetch(address, options);
         asked.push(url.pathname);
-        return Response.json(url.pathname === '/list' ? { folder: 'D:\\\\Truyen', unreadable: 0, series: [
-          { name: 'Đêm trăng', cover: null, chapters: [chapter('Chương 10', null, false), chapter('Chương 2', 20, true), chapter('Chương 3', 18, false)] },
-          { name: 'Bão', cover: null, chapters: [chapter('Chương 1', 9, false)] },
-        ] } : null);
+        return Response.json(answers[url.pathname]?.(url.searchParams) ?? null);
       };
-      const settle = () => new Promise(resolve => setTimeout(resolve, 50));
+      const settle = () => new Promise(resolve => setTimeout(resolve, 80));
       const one = selector => document.querySelector(selector);
       const names = selector => [...document.querySelectorAll(selector)].map(element => element.textContent).join();
+      const search = words => { one('#studio-library-search').value = words; one('#studio-library-search').dispatchEvent(new Event('input')); };
+      const choose = (selector, value) => { one(selector).value = value; one(selector).dispatchEvent(new Event('change')); };
+      const pages = document.querySelectorAll('#file-list .page-select').length;
       try {
-        one('#studio-library-open').click();
+        one('#mode-library-tab').click();
         await settle();
+        const tab = [one('#mode-library-tab').ariaSelected, one('#library').checkVisibility(), one('#workspace').checkVisibility()].join();
         const shelf = names('.studio-library-series strong');
-        one('#studio-library-search').value = 'dem chuong 3';
-        one('#studio-library-search').dispatchEvent(new Event('input'));
+        choose('#studio-library-sort', 'new');
+        const newest = names('.studio-library-series strong');
+        choose('#studio-library-filter', 'done');
+        const done = names('.studio-library-series strong');
+        choose('#studio-library-sort', 'name');
+        choose('#studio-library-filter', 'all');
+        search('dem chuong 3');
         const found = names('.studio-library-series strong');
         one('.studio-library-series').click();
         const chapters = names('#studio-library-chapters label span');
-        one('#studio-library-search').value = '';
-        one('#studio-library-search').dispatchEvent(new Event('input'));
+        search('');
         const all = names('#studio-library-chapters label span');
+        const buttons = names('#studio-library-chapters li:first-child .btn');
         one('#studio-library-pick').click();
         const picked = one('#studio-library-batch').textContent;
         document.querySelectorAll('.studio-library-mark')[1].click();
@@ -1918,17 +1939,40 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
         const marks = [...document.querySelectorAll('.studio-library-mark')].map(mark => mark.textContent).join();
         one('#studio-library-batch').click();
         const queued = names('#studio-batch-queue strong');
-        const swapped = !one('#studio-library-dialog').open && one('#studio-batch-dialog').open;
+        const swapped = one('#studio-batch-dialog').open;
         window.confirm = () => true;
         one('#studio-batch-clear').click();
         one('#studio-batch-close').click();
-        return { shelf, found, chapters, all, picked, marks, queued, swapped, asked: asked.join() };
+
+        one('#studio-library-back').click();
+        search('gio');
+        one('#studio-library-find-online').click();
+        await settle();
+        const online = names('#studio-library-web h3, #studio-library-web section > p, #studio-library-web :is(strong, .studio-library-series small)');
+        one('#studio-library-web .studio-library-series').click();
+        await settle();
+        const rows = names('#studio-library-web li span, #studio-library-web li .btn');
+        const count = one('#studio-library-note').textContent;
+        one('#studio-library-pick').click();
+        const missing = one('#studio-library-batch').textContent;
+        one('#studio-library-batch').click();
+        await settle();
+        const sent = downloads.map(item => item.series + '/' + item.chapter).join();
+        const after = names('#studio-library-web li .btn:nth-child(3)');
+        one('#mode-edit-tab').click();
+        const kept = one('#workspace').checkVisibility() && document.querySelectorAll('#file-list .page-select').length === pages;
+        return { tab, shelf, newest, done, found, chapters, all, buttons, picked, marks, queued, swapped, online, rows, count, missing, sent, after, kept,
+          asked: [...new Set(asked)].join() };
       } finally { window.fetch = realFetch; }
     })()`), {
-      shelf: 'Bão,Đêm trăng', found: 'Đêm trăng', chapters: 'Chương 3', all: 'Chương 2,Chương 3,Chương 10',
+      tab: 'true,true,false', shelf: 'Bão,Đêm trăng', newest: 'Đêm trăng,Bão', done: 'Đêm trăng', found: 'Đêm trăng', chapters: 'Chương 3',
+      all: 'Chương 2,Chương 3,Chương 10', buttons: 'Đọc,Chỉnh sửa',
       picked: 'Đưa 2 chương vào Theo lô', marks: 'Đã dịch,Đã dịch,Chưa dịch', queued: 'Chap 2,Chap 10,Đêm trăng Chương 3,Đêm trăng Chương 10', swapped: true,
-      asked: '/list,/mark',
-    }, 'The bookshelf finds chapters and puts them in the Batch queue without reading them');
+      online: 'Pepper,Gió,3 chương,Komga,Máy chủ đòi đăng nhập, hoặc tên và mật khẩu chưa đúng.',
+      rows: 'Ch 1,Đọc,Đã có trong tủ,Chỉnh sửa,Ch 2,Đọc,Tải raw,Chỉnh sửa,Ch 3,Đọc,Tải raw,Chỉnh sửa,Ch 4', count: '3 chương', missing: 'Tải 2 chương',
+      sent: 'Gió/Ch 2,Gió/Ch 3', after: 'Đã có trong tủ,Đã có trong tủ,Đã có trong tủ', kept: true,
+      asked: '/list,/mark,/sources,/browse,/download,/downloads',
+    }, 'The bookshelf tab finds chapters, puts them in the Batch queue, and lists and downloads those of the web');
     await cdp.evaluate(`document.querySelector('#studio-quality-open').click(); document.querySelector('#studio-quality-scan').click()`);
     await waitFor(() => cdp.evaluate(`!document.querySelector('#studio-quality-panel')?.hidden &&
       document.querySelector('#studio-quality-panel .studio-quality-hint:nth-of-type(1)') &&

@@ -70,7 +70,7 @@ pub struct Saver {
 }
 
 /// A name Windows accepts, or None when nothing is left of it.
-fn clean(name: &str) -> Option<String> {
+pub fn clean(name: &str) -> Option<String> {
     let name: String = name
         .chars()
         .map(|c| match c {
@@ -103,7 +103,7 @@ fn clean(name: &str) -> Option<String> {
 }
 
 /// Calls `make` with "name", then "name (2)", until one is free.
-fn unique<T>(
+pub fn unique<T>(
     parent: &Path,
     name: &str,
     make: impl Fn(&Path) -> io::Result<T>,
@@ -262,9 +262,9 @@ impl Saver {
     }
 }
 
-/// Opens a folder in Explorer. It is one this module saved to, never a path
+/// Opens a folder in Explorer. It is one the app wrote to or reads, never a path
 /// from the page.
-fn show(folder: &Path) {
+pub fn show(folder: &Path) {
     use std::{ffi::OsStr, os::windows::ffi::OsStrExt, ptr};
     use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
 

@@ -19,6 +19,8 @@ mod overlay;
 mod route;
 #[cfg(windows)]
 mod save;
+#[cfg(windows)]
+mod sealed;
 mod state;
 mod studio;
 #[cfg(windows)]
@@ -436,8 +438,9 @@ mod desktop {
         // normal UI; there is no localhost server. Only this WebView uses the
         // app's custom routes: bundled Studio files, native inference,
         // companion capture, the opt-in command planner, saving an export as a
-        // folder, which only makes new files (save.rs), and reading comics from
-        // the one folder the user chose for the bookshelf (library.rs).
+        // folder, which only makes new files (save.rs), and the bookshelf, which
+        // reads comics from the one folder the user chose, adds chapters to it
+        // and downloads them from the user's sources (library.rs).
         let pack = install_dir()
             .ok_or_else(|| io::Error::other("Missing install folder"))?
             .join(studio::PACK);

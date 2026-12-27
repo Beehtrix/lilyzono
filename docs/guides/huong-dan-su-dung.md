@@ -2,7 +2,7 @@
 
 **Tiếng Việt** · [English](user-guide.md)
 
-**Lilyzono** giúp bạn dịch, xóa chữ và dàn chữ trên tệp truyện cá nhân ngay trên máy Windows. App không có tủ truyện hay danh mục truyện công khai.
+**Lilyzono** giúp bạn dịch, xóa chữ và dàn chữ trên tệp truyện cá nhân ngay trên máy Windows. App không có danh mục truyện riêng; tab **Tủ truyện** hiện truyện của bạn và những gì các nguồn của bạn có.
 
 [Tải app Windows](https://github.com/lilyzono-world/lilyzono/releases/latest) · [Trang dự án](../../README.md) · [Góp ý và báo lỗi](https://github.com/lilyzono-world/lilyzono/issues/new/choose)
 
@@ -56,7 +56,30 @@ Khi dùng **Google Dịch**, văn bản được gửi tới Google. Với **Cha
 
 **Câu đã dịch:** Câu cửa miệng và tiếng động nên giống nhau ở mọi chương. Khi dịch xong các trang đang mở, mở **Lời thoại → Câu đã dịch**, nhập tên bộ truyện rồi bấm **Giữ các câu này**. Ở chương sau, mở lại mục này và chọn đúng bộ truyện: những câu có cùng chữ gốc nhưng bản dịch khác, hoặc chưa dịch, sẽ hiện kèm bản dịch cũ. Bấm **Dùng** cho từng câu hoặc **Dùng tất cả**, và **Hoàn tác** một lần nếu đổi ý; khi chưa bấm thì không câu nào bị đổi. Chữ gốc phải giống hệt, chỉ bỏ qua dấu cách ở hai đầu. Câu không có chữ như `……` và câu đang ẩn không được giữ. Mỗi ngôn ngữ dịch có câu riêng. Mỗi câu giữ ba bản dịch gần nhất; `×` bỏ một bản, **Xóa** bỏ hết câu của bộ đó. Mỗi bộ giữ tối đa 5.000 câu, tối đa 50 bộ, chỉ nằm trên máy này và không nằm trong tệp LZP; khi đầy, câu lâu không gặp nhất bị bỏ trước.
 
-**Tủ truyện:** Bấm **Tủ truyện** ở thanh trên cùng, cạnh **Chỉnh sửa**, rồi **Chọn thư mục truyện…** để chỉ thư mục chứa truyện trên máy. App nhớ thư mục này và đọc lại mỗi lần bạn mở tủ, nên chương mới chép vào sẽ hiện ra. Mỗi thư mục con là một bộ; chương là thư mục ảnh hoặc tệp CBZ, ZIP, PDF, nằm trong thư mục tập cũng được. Thư mục chỉ có ảnh là truyện một tập, có bìa riêng. Nếu bạn chọn thư mục của một bộ duy nhất thì các chương hiện chung dưới tên thư mục đó. Bìa là ảnh tên `cover`, `folder`, `poster` hoặc `bìa` để cạnh các chương, không có thì lấy trang đầu; bộ chỉ có PDF thì hiện chữ cái đầu. Ô tìm nhận chữ trong tên bộ và tên chương, có dấu hay không đều được, ví dụ `anh trang 12`. **Mở** đưa chương vào Studio thay cho các trang đang mở, sau khi hỏi bạn. Muốn dịch nhiều chương thì đánh dấu chọn, hoặc bấm **Chọn các chương chưa dịch**, rồi đưa vào **Theo lô**. Chương được ghi **Đã dịch** khi bạn xuất PNG, PSD hoặc PDF từ Studio với mọi trang đã xong, hoặc xuất từ Theo lô sau khi **Dịch và dàn chữ**; bấm vào nhãn để tự đổi. App chỉ đọc thư mục này, không sửa gì trong đó, và tủ truyện không tìm hay tải truyện trên mạng.
+**Tủ truyện:** Đây là tab cạnh **Đọc** và **Chỉnh sửa**, gồm hai phần: **Trong máy** và **Tìm trên mạng**.
+
+*Trong máy.* Lần đầu bấm **Chọn thư mục truyện…** để chỉ thư mục chứa truyện. App nhớ thư mục này và đọc lại mỗi lần bạn mở tab, nên chương mới chép vào sẽ hiện ra.
+
+- Mỗi thư mục con là một bộ; chương là thư mục ảnh hoặc tệp CBZ, ZIP, PDF, nằm trong thư mục tập cũng được. Thư mục chỉ có ảnh là truyện một tập, có bìa riêng. Nếu bạn chọn thư mục của một bộ duy nhất thì các chương hiện chung dưới tên thư mục đó.
+- Bìa là ảnh tên `cover`, `folder`, `poster` hoặc `bìa` để cạnh các chương, không có thì lấy trang đầu; bộ chỉ có PDF thì hiện chữ cái đầu.
+- Ô tìm nhận chữ trong tên bộ và tên chương, có dấu hay không đều được, ví dụ `anh trang 12`. Hai ô bên cạnh lọc chương đã dịch, chưa dịch và xếp theo tên hoặc mới thêm.
+- **Đọc** và **Chỉnh sửa** mở chương ngay ở tab đó. Nếu đang mở trang khác có phần đã làm, app hỏi trước.
+- Muốn dịch nhiều chương thì đánh dấu chọn, hoặc bấm **Chọn các chương chưa dịch**, rồi đưa vào **Theo lô**.
+- Chương được ghi **Đã dịch** khi bạn xuất PNG, PSD hoặc PDF từ Studio với mọi trang đã xong, hoặc xuất từ Theo lô sau khi **Dịch và dàn chữ**; bấm vào nhãn để tự đổi.
+- **Thêm tệp…**, **Thêm thư mục…** hoặc kéo thả vào tab sẽ chép truyện vào thư mục truyện. Tệp gốc giữ nguyên; chương trùng tên được thêm số, không ghi đè chương cũ.
+
+*Tìm trên mạng.* Gõ tên truyện rồi bấm Enter. Mỗi nguồn hiện các bộ tìm được; bấm vào một bộ để xem có bao nhiêu chương. Ở từng chương:
+
+- **Đọc** hoặc **Chỉnh sửa** tải chương về tủ rồi mở luôn.
+- **Tải raw** chỉ tải về. Đánh dấu nhiều chương, hoặc bấm **Chọn các chương chưa có**, để tải lần lượt. Danh sách ở dưới cho biết từng chương tải tới đâu và cho hủy.
+
+Các nguồn gồm:
+
+- [Pepper&Carrot](https://www.peppercarrot.com) của David Revoy, truyện theo giấy phép CC BY 4.0, có tiếng Nhật, Trung, Hàn và Anh. Nguồn này luôn có sẵn.
+- Danh mục OPDS bạn thêm bằng **Thêm nguồn…**: máy chủ Komga, Kavita, Calibre của bạn, hoặc địa chỉ OPDS 1.2 khác. Tên và mật khẩu được Windows mã hóa trên máy này và chỉ gửi tới đúng máy chủ đó.
+- **Tải từ link…** nhận link dẫn thẳng tới tệp CBZ, ZIP hoặc PDF.
+
+App không lấy ảnh ra từ trang web, nên địa chỉ của trang đọc truyện không dùng được ở đây. Tệp CBR, RAR và EPUB chưa mở được. Mỗi tệp tối đa 384 MB. Tên bạn tìm chỉ gửi tới các nguồn đang tìm, và chỉ khi bạn bấm Enter hoặc mở **Tìm trên mạng**. Hãy tải những truyện bạn có quyền dùng.
 
 **Studio nhiều chương:** Mở **Theo lô** để thêm CBZ/ZIP hoặc thư mục chương, xử lý lần lượt, tạm dừng/thử lại và xuất PNG, CBZ, PDF hoặc PSD theo chương. Khi một trang bị lỗi, chương đó ghi rõ trang nào và lý do; thử lại sẽ làm tiếp từ trang ấy, còn bỏ qua chương thì các trang đã xong vẫn lưu được. PNG và PSD được lưu thành thư mục, mỗi trang một tệp; có nhiều chương thì mỗi chương một thư mục con. PDF và CBZ là một tệp cho mỗi chương. **Lưu vào Tải xuống** đặt kết quả trong Tải xuống, **Chọn nơi lưu…** đặt ở nơi bạn chọn. Mỗi chương lưu thành CBZ tối đa 512 MiB. Hàng đợi chỉ giữ khi app đang mở, nên lưu kết quả trước khi đóng; bản nháp tự lưu dùng cho dự án đang chỉnh. Dùng **Kiểm tra bản dịch** để rà soát toàn bộ trang của dự án trước khi xuất. Cảnh báo giúp tìm chữ chưa dịch, vùng thiếu hoặc tràn khung và thuật ngữ không nhất quán, không thay việc đọc soát.
 

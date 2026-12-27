@@ -11,7 +11,7 @@ const pageModule = new WebAssembly.Module(pageWasm);
 const bundle = bundleFrontend(`
   export { setEditorCore } from './core/wasm.js';
   export { altWheelZoom } from './editor/page-zoom.js';
-  export { setupAppMode, connectStudioReading, isStudioReading } from './app-mode.js';
+  export { setupAppMode, connectStudioReading, isStudioReading, isLibraryShown, setStudioReading } from './app-mode.js';
   export { setTranslationMode, setupTranslationSettings, uploadTypeset, openProjectFile, setupDropzone, setProcessing } from './editor/form.js';
   export { exportOcrProject, runEditorProcess, handleProcessSubmit, moveEditorPage, requestStopProcessing, openManualPage, closeEditorPage } from './editor/process.js';
   export { readImageArchive, readProject } from './project/project.js';
