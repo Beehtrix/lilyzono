@@ -1,6 +1,6 @@
 import { reviewScan, ScanImportBlocked } from './scan-import.js';
 import { getUiLanguage, localize, t } from '../i18n.js';
-import { failFrame, finishFrame, framePicture, nextStep, reportStep, showCompanion, scanPage, releaseScan, type FollowStep } from './window-follow.js';
+import { failFrame, finishFrame, framePicture, nextStep, openToRead, reportStep, showCompanion, scanPage, releaseScan, type FollowStep } from './window-follow.js';
 import { translateWindowFrame, windowTranslator, resetLiveSession, type FrameStep } from './window-translation.js';
 
 /** Carries the latest progress to the companion, one request at a time. */
@@ -22,15 +22,23 @@ function reporter(session: number, job: number): (step: FrameStep, note: string)
   };
 }
 
-async function translate(session: number, job: number, signal: AbortSignal, mode: 'fast' | 'quality'): Promise<void> {
+/** Studio's settings, but for the comic that is read: its language is known. */
+function translatorFor(language: FollowStep['language']): ReturnType<typeof windowTranslator> {
+  const settings = windowTranslator();
+  if (!language) return settings;
+  const readingOrder = language === 'ja' ? 'rtl' : language === 'ko' ? 'ltr' : settings.readingOrder;
+  return { ...settings, sourceLang: language, readingOrder };
+}
+
+async function translate(session: number, job: number, signal: AbortSignal, { mode, language }: FollowStep): Promise<void> {
   let stats = '';
   // Refused once the area has moved on, which the next step reports.
   const frame = await framePicture(session, job).catch(() => undefined);
   let output: ImageData | null | undefined;
   try {
     if (frame && !signal.aborted) {
-      output = await translateWindowFrame(frame, windowTranslator(), signal, reporter(session, job), {
-        session, mode,
+      output = await translateWindowFrame(frame, translatorFor(language), signal, reporter(session, job), {
+        session, mode: mode === 'quality' ? mode : 'fast',
         onStats({ readMs, translateMs, renderMs, input, output: tokensOut, reused }) {
           stats = t('window.stats', 'Đọc, dịch, vẽ (ms): ') + [readMs, translateMs, renderMs].map(Math.round).join(' / ')
             + t('window.reused', ' · Dùng lại: ') + reused
@@ -115,7 +123,7 @@ async function serveFrames(): Promise<never> {
     const job = step.start;
     const controller = new AbortController();
     jobs.set(job, controller);
-    void translate(session, job, controller.signal, step.mode ?? 'fast').finally(() => {
+    void translate(session, job, controller.signal, step).finally(() => {
       if (jobs.get(job) === controller) jobs.delete(job);
     });
   }
@@ -123,9 +131,19 @@ async function serveFrames(): Promise<never> {
 
 let serving = false;
 
-export async function callCompanion(): Promise<void> {
-  await showCompanion(getUiLanguage());
+function serve(): void {
   if (serving) return;
   serving = true;
   void serveFrames();
+}
+
+export async function callCompanion(): Promise<void> {
+  await showCompanion(getUiLanguage());
+  serve();
+}
+
+/** Opens the page of a publisher and translates it there. `language` is the one it is written in. */
+export async function readWithCompanion(url: string, language: string): Promise<void> {
+  await openToRead(url, language, getUiLanguage());
+  serve();
 }

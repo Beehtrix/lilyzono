@@ -70,7 +70,9 @@ Khi dùng **Google Dịch**, văn bản được gửi tới Google. Với **Cha
 
 *Tìm trên mạng.* Gõ tên truyện rồi bấm Enter.
 
-Phần **Giới thiệu truyện** hiện trước: các bộ có tên đó, kèm tác giả, thể loại, năm và tình trạng. Bấm vào một bộ để xem tóm tắt ngắn và link tới trang mà nhà xuất bản đăng truyện, như Shonen Jump+ hoặc MANGA Plus. Nếu nhà xuất bản có đăng từng chương, app liệt kê theo ngôn ngữ. Link mở bằng trình duyệt của bạn và app không tải gì từ đó. Sau đó bật **Đồng hành** để dịch chữ ngay trên cửa sổ ấy.
+Phần **Giới thiệu truyện** hiện trước: các bộ có tên đó, kèm tác giả, thể loại, năm và tình trạng. Bấm vào một bộ để xem tóm tắt ngắn và link tới trang mà nhà xuất bản đăng truyện, như Shonen Jump+ hoặc MANGA Plus. Nếu nhà xuất bản có đăng từng chương, app liệt kê theo ngôn ngữ. Link mở bằng trình duyệt của bạn và app không tải gì từ đó.
+
+Với bản gốc tiếng Nhật, Hàn hoặc Trung, bấm **Đọc và dịch**: app mở trang đó trong trình duyệt, **Đồng hành** tự nhận cửa sổ rồi dịch chữ ngay trên trang, kể cả khi bạn chuyển sang chương khác trong cùng cửa sổ. Nếu sau 30 giây chưa nhận ra, Đồng hành hiện danh sách cửa sổ để bạn chọn. Đồng hành không đọc được chữ tiếng Anh, nên các chương tiếng Anh chỉ có link.
 
 Thông tin và link lấy từ [MangaDex](https://mangadex.org), tóm tắt lấy từ Wikipedia (CC BY-SA 4.0). App chỉ hiện link của những nhà xuất bản và cửa hàng app biết. Có chương phải trả phí hoặc không mở được ở một số nước, và nhiều bộ chưa có link từng chương.
 

@@ -64,7 +64,9 @@ export interface WebFeed {
 export interface WebTitle {
   id: string;
   title: string;
-  /** Its name in the language it was written in. */
+  /** The one it was written in. */
+  language: string;
+  /** Its name in that language. */
   original: string;
   authors: string[];
   genres: string[];

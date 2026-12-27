@@ -4,6 +4,7 @@
  * the window; this module only carries them.
  */
 import type { UiLanguage } from '../i18n.js';
+import type { SourceLanguage } from '../types/domain.js';
 
 const ORIGIN = 'https://lilyzono-windows.localhost';
 
@@ -14,6 +15,8 @@ export interface FollowStep {
   moved: boolean;
   mode?: 'fast' | 'quality' | 'auto' | 'manual' | 'paged';
   chapter?: { session: number; review: boolean[] };
+  /** Of the comic, when it was opened from the bookshelf. */
+  language?: SourceLanguage | null;
   cancel: number | null;
   start: number | null;
 }
@@ -27,6 +30,9 @@ async function ask(method: 'GET' | 'POST', path: string, query: Record<string, s
 
 /** Shows the companion, where the reader chooses the window, starts and pauses. */
 export const showCompanion = async (lang: UiLanguage): Promise<void> => { await ask('POST', '/companion', { lang }); };
+
+/** Opens a comic on the site of its publisher in the user's browser. The companion follows that window. */
+export const openToRead = async (url: string, language: string, lang: UiLanguage): Promise<void> => { await ask('POST', '/read', { url, language, lang }); };
 
 /** Waits up to 20 seconds for something to happen. */
 export const nextStep = async (session: number): Promise<FollowStep> => (await ask('GET', '/next', { session })).json();

@@ -4,15 +4,15 @@ const { runInNewContext } = require('node:vm');
 const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
 
 const bundle = bundleFrontend(
-  "export { callCompanion } from './companion/companion.js';",
+  "export { callCompanion, readWithCompanion } from './companion/companion.js';",
   ['../i18n.js', './window-follow.js', './window-translation.js', './scan-import.js'],
 );
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve)); };
 
-async function harness({ settingsError } = {}) {
+async function harness({ settingsError, start = ui => ui.callCompanion() } = {}) {
   const calls = [], translations = [], steps = [], waits = [];
   const reports = [];
-  const { callCompanion } = runInNewContext(bundle + ';frontend', {
+  const entry = runInNewContext(bundle + ';frontend', {
     Error, AbortController,
     setTimeout: (go, ms) => { waits.push(ms); go(); },
     require: name => ({
@@ -22,6 +22,10 @@ async function harness({ settingsError } = {}) {
         scanPage: async (session, i) => `${session}/${i}`,
         releaseScan: async session => { calls.push(['release', session]); },
         showCompanion: async lang => { calls.push(['show', lang]); },
+        openToRead: async (...page) => {
+          calls.push(['open', ...page]);
+          if (page[0].includes('refused')) throw new Error('/read 409');
+        },
         nextStep: session => {
           const step = { session, ...Promise.withResolvers() };
           steps.push(step);
@@ -43,19 +47,19 @@ async function harness({ settingsError } = {}) {
         resetLiveSession() {},
         windowTranslator() {
           if (settingsError) throw new Error(settingsError);
-          return { translationModel: 'local' };
+          return { translationModel: 'local', sourceLang: 'ja', readingOrder: 'rtl' };
         },
-        translateWindowFrame(frame, _settings, signal, report, live) {
+        translateWindowFrame(frame, settings, signal, report, live) {
           const pending = Promise.withResolvers();
-          translations.push({ frame, signal, report, live, ...pending });
+          translations.push({ frame, settings, signal, report, live, ...pending });
           return pending.promise;
         },
       },
     })[name],
   });
-  await callCompanion();
+  await start(entry);
   return {
-    callCompanion, calls, translations, steps, waits, reports,
+    callCompanion: entry.callCompanion, calls, translations, steps, waits, reports,
     async step(next) {
       steps.at(-1).resolve({ session: 1, moved: false, cancel: null, start: null, ...next });
       await settle();
@@ -154,4 +158,18 @@ test('quality selection and actual token counts reach the companion', async () =
   resolve('result');
   await settle();
   assert.match(ui.calls.at(-1)[4], /71 \/ 18/);
+});
+
+test('a comic opened from the bookshelf is translated from its own language', async () => {
+  const page = ['https://comic.naver.com/1', 'ko'];
+  const ui = await harness({ start: entry => entry.readWithCompanion(...page) });
+  assert.deepEqual(ui.calls, [['open', ...page, 'vi']]);
+  await ui.step({ start: 1, mode: 'fast', language: 'ko' });
+  await ui.step({ start: 2, mode: 'fast', language: 'zh' });
+  await ui.step({ start: 3, mode: 'fast', language: null });
+  assert.deepEqual(ui.translations.map(({ settings }) => `${settings.sourceLang} ${settings.readingOrder}`), ['ko ltr', 'zh rtl', 'ja rtl']);
+});
+
+test('a page that could not be opened is told to the caller', async () => {
+  await assert.rejects(harness({ start: entry => entry.readWithCompanion('https://refused.jp', 'ja') }), /409/);
 });

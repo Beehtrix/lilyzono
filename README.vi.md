@@ -74,7 +74,7 @@ LilyDive chỉ thao tác trong Studio, không điều khiển chương trình kh
 5. **Dàn chữ** đặt bản dịch vào trang để bạn chỉnh tiếp.
 6. **Xuất** thư mục trang PNG hoặc PSD tách lớp, PDF hay CBZ, hoặc lưu dự án LZP để làm tiếp.
 
-Bạn có thể bấm từng bước, hoặc để nút **Dịch trang** chạy liền cả chuỗi cho một trang hay mọi trang. **Theo lô** xếp nhiều chương chạy lần lượt. Tab **Tủ truyện** hiện các bộ truyện trong một thư mục trên máy, có ảnh bìa và dấu ở những chương đã dịch. Tab này cũng tìm chương trong Pepper&Carrot và các danh mục OPDS bạn thêm, như máy chủ Komga của bạn, rồi tải về để đọc hoặc chỉnh sửa. Với truyện khác, tab hiện phần giới thiệu ngắn và link tới chương trên trang của nhà xuất bản, để bạn bật **Đồng hành** dịch ngay trên màn hình.
+Bạn có thể bấm từng bước, hoặc để nút **Dịch trang** chạy liền cả chuỗi cho một trang hay mọi trang. **Theo lô** xếp nhiều chương chạy lần lượt. Tab **Tủ truyện** hiện các bộ truyện trong một thư mục trên máy, có ảnh bìa và dấu ở những chương đã dịch. Tab này cũng tìm chương trong Pepper&Carrot và các danh mục OPDS bạn thêm, như máy chủ Komga của bạn, rồi tải về để đọc hoặc chỉnh sửa. Với truyện khác, tab hiện phần giới thiệu ngắn và link tới chương trên trang của nhà xuất bản. Nút **Đọc và dịch** mở bản gốc ở đó, rồi **Đồng hành** dịch ngay trên màn hình.
 
 Các công cụ chỉnh tay:
 

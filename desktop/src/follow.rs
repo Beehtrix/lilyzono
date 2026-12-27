@@ -11,6 +11,7 @@
 //! Live pictures stay in memory. Chapter scans spool PNGs to temporary
 //! files until Studio imports or discards them.
 
+mod reader;
 mod scan;
 use scan::{Mode, Options};
 
@@ -61,6 +62,7 @@ struct State {
     /// Counts windows followed so far; a thread or request of an older one ends.
     session: u32,
     mode: Mode,
+    language: Option<&'static str>,
     scan: Option<scan::Control>,
     // Returning to Studio stops following but must not lose the handoff.
     chapter: Option<scan::Chapter>,
@@ -99,6 +101,8 @@ struct Chosen {
     title: String,
     from: (f64, f64),
     to: (f64, f64),
+    /// Of the comic, when it is known. Otherwise the one set in Studio counts.
+    language: Option<&'static str>,
 }
 
 impl Mood {
@@ -235,6 +239,23 @@ fn in_view(id: u32, companion: u32, x: i32, y: i32, width: u32, height: u32) -> 
         >= 3
 }
 
+/// The corners of the page in a picture of a browser window, as fractions.
+fn page_in(window: &Window, id: u32, width: u32, height: u32) -> Option<((f64, f64), (f64, f64))> {
+    let page = reader::page_of(id)?;
+    let (left, top) = (window.x().ok()?, window.y().ok()?);
+    let part = |at: i32, start: i32, size: u32| {
+        (f64::from(at - start) / f64::from(size.max(1))).clamp(0.0, 1.0)
+    };
+    let from = (part(page.left, left, width), part(page.top, top, height));
+    let to = (
+        part(page.right, left, width),
+        part(page.bottom, top, height),
+    );
+    window_selection(from, to, f64::from(width), f64::from(height))
+        .is_ready()
+        .then_some((from, to))
+}
+
 impl Follower {
     pub fn new(tell: impl Fn(News) + Send + Sync + 'static) -> Arc<Self> {
         Arc::new(Self {
@@ -332,6 +353,7 @@ impl Follower {
         }
         let session = self.renew(&mut state);
         state.mode = options.mode;
+        state.language = chosen.language;
         self.mood(|mood| {
             *mood = Mood {
                 name: "scroll",
@@ -382,6 +404,13 @@ impl Follower {
             };
             failures = 0;
             let (width, height) = page.dimensions();
+            // Of a whole browser window only the page: its tabs and address are
+            // no comic. Looked up each time, as a bar may appear or go.
+            let whole = (from, to) == ((0.0, 0.0), (1.0, 1.0));
+            let (from, to) = whole
+                .then(|| page_in(window, id, width, height))
+                .flatten()
+                .unwrap_or((from, to));
             let area = window_selection(from, to, f64::from(width), f64::from(height));
             let (x, y) = (area.x as u32, area.y as u32);
             let (w, h) = (area.width as u32, area.height as u32);
@@ -430,7 +459,7 @@ impl Follower {
             })
             .unwrap_or_else(PoisonError::into_inner);
         let step = std::mem::take(&mut state.step);
-        let mut result = json!({ "session": state.session, "mode": state.mode.name(), "moved": step.moved, "cancel": step.cancel, "start": step.start });
+        let mut result = json!({ "session": state.session, "mode": state.mode.name(), "moved": step.moved, "cancel": step.cancel, "start": step.start, "language": state.language });
         if let Some(chapter) = state.chapter.as_mut().and_then(scan::Chapter::take_notice) {
             result["chapter"] = chapter;
         }
@@ -482,6 +511,7 @@ impl Follower {
                         title: String::new(),
                         from,
                         to,
+                        language: None,
                     },
                     options,
                 )?;
@@ -537,6 +567,19 @@ impl Follower {
             }
             ("POST", "/companion") => {
                 (self.tell)(News::Call(text("lang")? == "vi"));
+                json(json!({}))
+            }
+            // A comic on the site of its publisher, translated there.
+            ("POST", "/read") => {
+                let url = crate::library::official(text("url")?);
+                let language = reader::language(text("language")?);
+                let (Some(url), Some(language)) = (url, language) else {
+                    return refuse(400, "Only original comics of publishers are opened");
+                };
+                let vietnamese = text("lang")? == "vi";
+                self.read(language, vietnamese, reader::browser(), || {
+                    crate::desktop::open_link(url.as_str());
+                })?;
                 json(json!({}))
             }
             ("GET", "/next") => json(self.next(id("session")?)),
@@ -612,7 +655,7 @@ fn trusted_origin(path: &str, origin: Option<&http::HeaderValue>) -> Option<&'st
         .iter()
         .copied()
         .find(|s| origin.is_some_and(|o| *s == o));
-    if matches!(path, "/next" | "/scan-page" | "/scan-release") {
+    if matches!(path, "/next" | "/read" | "/scan-page" | "/scan-release") {
         return studio;
     }
     match origin {
@@ -795,7 +838,7 @@ mod tests {
         let companion = http::HeaderValue::from_static(ORIGIN);
         let studio = http::HeaderValue::from_static(ALLOWED_ORIGINS[0]);
         let other = http::HeaderValue::from_static("https://other.invalid");
-        for path in ["/next", "/scan-page", "/scan-release"] {
+        for path in ["/next", "/read", "/scan-page", "/scan-release"] {
             assert_eq!(trusted_origin(path, None), None);
             assert_eq!(trusted_origin(path, Some(&other)), None);
             assert_eq!(trusted_origin(path, Some(&companion)), None);

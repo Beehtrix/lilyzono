@@ -1,7 +1,7 @@
 // The companion (src/companion.rs): shows how the translation is going and
 // chooses, pauses and ends it. The app follows the window and draws over it.
 interface Mood {
-  name: 'idle' | 'scroll' | 'reading' | 'translating' | 'done' | 'empty' | 'paused' | 'error' | 'closed' | '';
+  name: 'idle' | 'opening' | 'scroll' | 'reading' | 'translating' | 'done' | 'empty' | 'paused' | 'error' | 'closed' | '';
   note: string;
   mode?: string;
   stats?: string;
@@ -98,6 +98,7 @@ function showMood(): void {
   const { name, note, following, away } = mood;
   const hidden = following && away;
   const texts: Record<string, string> = {
+    opening: words('Đang mở trang truyện…', 'Opening the comic…'),
     scroll: words('Chờ dừng lướt…', 'Waiting for a stop…'),
     reading: words('Đang đọc chữ…', 'Reading text…'),
     translating: words('Đang dịch…', 'Translating…'),
@@ -114,7 +115,7 @@ function showMood(): void {
   byId('pill').dataset.tone = hidden ? ''
     : name === 'error' ? 'bad'
     : name === 'done' ? 'good'
-    : name === 'reading' || name === 'translating' ? 'busy' : '';
+    : name === 'opening' || name === 'reading' || name === 'translating' ? 'busy' : '';
   byId('note').hidden = hidden || !note || (name !== 'error' && !slow);
   byId('note').textContent = note;
 
@@ -145,6 +146,8 @@ function setMood(next: Mood): void {
       showMood();
     }, SLOW);
   }
+  // The app found the window by itself: there is nothing to choose any more.
+  if (mood.name === 'opening' && next.following) open();
   mood = next;
   showMood();
 }
@@ -351,7 +354,7 @@ byId('original').onclick = () => {
 
 /** Opens what there is to do now. Also called by src/companion.rs. */
 function greet(): void {
-  if (mood.scanning) return;
+  if (mood.scanning || mood.name === 'opening') return;
   if (mood.window) open('menu');
   else void chooseWindow();
 }
@@ -389,5 +392,5 @@ new ResizeObserver(() => {
 showMood();
 void ask('GET', '/mood').then(async reply => {
   setMood(await reply.json());
-  greet();
+  if (!mood.following) greet();
 });

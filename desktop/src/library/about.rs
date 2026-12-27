@@ -121,7 +121,7 @@ const OFFICIAL: &[&str] = &[
 ];
 
 /// The address when it is one of a publisher or a shop.
-fn official(address: &str) -> Option<Url> {
+pub fn official(address: &str) -> Option<Url> {
     let mut url = web::address(address).ok()?;
     let host = url.host_str()?;
     let known = OFFICIAL.iter().any(|site| {

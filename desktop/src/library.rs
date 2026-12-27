@@ -16,6 +16,8 @@ mod catalog;
 mod sources;
 mod web;
 
+pub use about::official;
+
 use crate::route::{self, Answer, Pick, Reply, failed, refuse};
 use lilyzono_pipeline::project::{image_archive_mime, is_supported_archive_image_entry};
 use serde::{Deserialize, Serialize};

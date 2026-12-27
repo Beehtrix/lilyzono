@@ -15,6 +15,9 @@ const languageName = (code: string): string => {
 const outside = (address: string, ...inside: Array<Node | string>): HTMLAnchorElement =>
   make('a', { href: address, target: '_blank', rel: 'noopener noreferrer' }, ...inside);
 
+/** Languages the companion reads. */
+const readable = (language: string): boolean => /^(ja|ko|zh)\b/.test(language);
+
 /** Tells about comics and leads to where their publishers show them. Nothing is downloaded here. */
 export function createLibraryAbout(changed: () => void) {
   let words = '';
@@ -81,8 +84,34 @@ export function createLibraryAbout(changed: () => void) {
     return make('section', { className: 'studio-library-titles' }, heading, body);
   }
 
+  /** Opens the page in the user's browser and has the companion translate it there. */
+  function readAndTranslate(address: string, code: string): HTMLButtonElement {
+    const press = make('button', { type: 'button', className: 'btn btn-primary', textContent: t('dyn.library.readTranslated', 'Đọc và dịch') });
+    press.addEventListener('click', async () => {
+      press.disabled = true;
+      try {
+        const { readWithCompanion } = await import('../companion/companion.js');
+        await readWithCompanion(address, code);
+      } catch (error) {
+        console.warn('Reading with the companion:', error);
+        alert(t('dyn.library.readFailed', 'Chưa mở được. Nếu Đồng hành đang quét một chương, hãy kết thúc rồi thử lại.'));
+      } finally {
+        press.disabled = false;
+      }
+    });
+    return press;
+  }
+
   /** Reading on the publisher's own site goes well with the companion, which translates on the screen. */
-  function companionHint(): HTMLElement {
+  function companionHint({ title, places }: WebTitleAbout): HTMLElement {
+    const original = places.find(place => place.kind === 'original');
+    if (original && readable(title.language)) {
+      const read = readAndTranslate(original.url, title.language);
+      read.id = 'studio-library-read';
+      return make('div', { className: 'studio-library-bar studio-library-hint' }, make('p', {
+        textContent: tf('dyn.library.readHint', 'Mở bản gốc ở {site} bằng trình duyệt của bạn. Chọn chương ở đó, Đồng hành dịch chữ ngay trên trang.', { site: original.site }),
+      }), read);
+    }
     const call = maybeById<HTMLButtonElement>('window-translate');
     const hint = make('div', { className: 'studio-library-bar studio-library-hint' }, make('p', {
       textContent: t('dyn.library.companionHint', 'Mở trang chính thức rồi bật Đồng hành: app dịch chữ ngay trên cửa sổ bạn đang đọc.'),
@@ -113,7 +142,7 @@ export function createLibraryAbout(changed: () => void) {
         return link;
       })));
     }
-    if (about.places.length || about.chapters.length) parts.push(companionHint());
+    if (about.places.length || about.chapters.length) parts.push(companionHint(about));
     if (!about.chapters.length) {
       parts.push(make('p', {
         textContent: about.places.length ? t('dyn.library.noChapters', 'Chưa có link tới từng chương. Hãy chọn chương trên trang chính thức.')
@@ -135,7 +164,7 @@ export function createLibraryAbout(changed: () => void) {
         : [tf('dyn.library.chapterNumber', 'Chương {number}', { number: chapter.number }), chapter.title].filter(Boolean).join(': ');
       const link = outside(chapter.url, t('dyn.library.readThere', 'Đọc ở trang chính thức'));
       link.className = 'btn btn-secondary';
-      return make('li', {}, make('label', {}, make('span', { textContent: name }), make('small', { textContent: chapter.site })), link);
+      return make('li', {}, make('label', {}, make('span', { textContent: name }), make('small', { textContent: chapter.site })), ...(readable(chapter.language) ? [readAndTranslate(chapter.url, chapter.language)] : []), link);
     })));
     parts.push(make('p', {}, make('small', {
       textContent: t('dyn.library.linkNote', 'Link từ MangaDex, chỉ hiện trang của nhà xuất bản. Có chương phải trả phí hoặc không mở được ở một số nước.'),

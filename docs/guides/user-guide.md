@@ -103,7 +103,9 @@ Press **Choose comic folder…** the first time. The app remembers the folder an
 
 Type a title and press Enter.
 
-**About the comic** comes first: the comics with that name, with their authors, genres, year and status. Open one for a short summary and links to the sites where its publisher shows it, such as Shonen Jump+ or MANGA Plus. When the publisher has single chapters online, they are listed by language. The links open in your browser, and nothing is downloaded from there. Then call the **Companion** to translate the text in that window.
+**About the comic** comes first: the comics with that name, with their authors, genres, year and status. Open one for a short summary and links to the sites where its publisher shows it, such as Shonen Jump+ or MANGA Plus. When the publisher has single chapters online, they are listed by language. The links open in your browser, and nothing is downloaded from there.
+
+For an original in Japanese, Korean or Chinese, click **Read translated**: the app opens that page in your browser, and the **Companion** finds the window and translates the text on the page, also when you go to another chapter in the same window. If it has not found the window after 30 seconds, it shows the list of windows for you to choose from. The Companion does not read English, so English chapters only have a link.
 
 The facts and links come from [MangaDex](https://mangadex.org), and the summary from Wikipedia (CC BY-SA 4.0). The app passes on only links to publishers and shops it knows. Some chapters have to be paid for or do not open in every country, and many comics have no link to single chapters.
 
