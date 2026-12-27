@@ -68,10 +68,16 @@ Khi dùng **Google Dịch**, văn bản được gửi tới Google. Với **Cha
 - Chương được ghi **Đã dịch** khi bạn xuất PNG, PSD hoặc PDF từ Studio với mọi trang đã xong, hoặc xuất từ Theo lô sau khi **Dịch và dàn chữ**; bấm vào nhãn để tự đổi.
 - **Thêm tệp…**, **Thêm thư mục…** hoặc kéo thả vào tab sẽ chép truyện vào thư mục truyện. Tệp gốc giữ nguyên; chương trùng tên được thêm số, không ghi đè chương cũ.
 
-*Tìm trên mạng.* Gõ tên truyện rồi bấm Enter. Mỗi nguồn hiện các bộ tìm được; bấm vào một bộ để xem có bao nhiêu chương. Ở từng chương:
+*Tìm trên mạng.* Gõ tên truyện rồi bấm Enter.
+
+Phần **Giới thiệu truyện** hiện trước: các bộ có tên đó, kèm tác giả, thể loại, năm và tình trạng. Bấm vào một bộ để xem tóm tắt ngắn và link tới trang mà nhà xuất bản đăng truyện, như Shonen Jump+ hoặc MANGA Plus. Nếu nhà xuất bản có đăng từng chương, app liệt kê theo ngôn ngữ. Link mở bằng trình duyệt của bạn và app không tải gì từ đó. Sau đó bật **Đồng hành** để dịch chữ ngay trên cửa sổ ấy.
+
+Thông tin và link lấy từ [MangaDex](https://mangadex.org), tóm tắt lấy từ Wikipedia (CC BY-SA 4.0). App chỉ hiện link của những nhà xuất bản và cửa hàng app biết. Có chương phải trả phí hoặc không mở được ở một số nước, và nhiều bộ chưa có link từng chương.
+
+Bên dưới, mỗi nguồn hiện các bộ tìm được; bấm vào một bộ để xem có bao nhiêu chương. Ở từng chương:
 
 - **Đọc** hoặc **Chỉnh sửa** tải chương về tủ rồi mở luôn.
-- **Tải raw** chỉ tải về. Đánh dấu nhiều chương, hoặc bấm **Chọn các chương chưa có**, để tải lần lượt. Danh sách ở dưới cho biết từng chương tải tới đâu và cho hủy.
+- **Tải về** chỉ tải về tủ. Đánh dấu nhiều chương, hoặc bấm **Chọn các chương chưa có**, để tải lần lượt. Danh sách ở dưới cho biết từng chương tải tới đâu và cho hủy.
 
 Các nguồn gồm:
 
@@ -79,7 +85,7 @@ Các nguồn gồm:
 - Danh mục OPDS bạn thêm bằng **Thêm nguồn…**: máy chủ Komga, Kavita, Calibre của bạn, hoặc địa chỉ OPDS 1.2 khác. Tên và mật khẩu được Windows mã hóa trên máy này và chỉ gửi tới đúng máy chủ đó.
 - **Tải từ link…** nhận link dẫn thẳng tới tệp CBZ, ZIP hoặc PDF.
 
-App không lấy ảnh ra từ trang web, nên địa chỉ của trang đọc truyện không dùng được ở đây. Tệp CBR, RAR và EPUB chưa mở được. Mỗi tệp tối đa 384 MB. Tên bạn tìm chỉ gửi tới các nguồn đang tìm, và chỉ khi bạn bấm Enter hoặc mở **Tìm trên mạng**. Hãy tải những truyện bạn có quyền dùng.
+App không lấy ảnh ra từ trang web, nên địa chỉ của trang đọc truyện không dùng được ở đây. Tệp CBR, RAR và EPUB chưa mở được. Mỗi tệp tối đa 384 MB. Tên bạn tìm chỉ gửi tới MangaDex và các nguồn đang tìm; khi bạn mở một bộ, app hỏi MangaDex và Wikipedia về bộ đó. App chỉ gửi khi bạn bấm Enter hoặc mở **Tìm trên mạng**. Chọn một nguồn ở ô bên cạnh để chỉ tìm trong nguồn đó. Hãy tải những truyện bạn có quyền dùng.
 
 **Studio nhiều chương:** Mở **Theo lô** để thêm CBZ/ZIP hoặc thư mục chương, xử lý lần lượt, tạm dừng/thử lại và xuất PNG, CBZ, PDF hoặc PSD theo chương. Khi một trang bị lỗi, chương đó ghi rõ trang nào và lý do; thử lại sẽ làm tiếp từ trang ấy, còn bỏ qua chương thì các trang đã xong vẫn lưu được. PNG và PSD được lưu thành thư mục, mỗi trang một tệp; có nhiều chương thì mỗi chương một thư mục con. PDF và CBZ là một tệp cho mỗi chương. **Lưu vào Tải xuống** đặt kết quả trong Tải xuống, **Chọn nơi lưu…** đặt ở nơi bạn chọn. Mỗi chương lưu thành CBZ tối đa 512 MiB. Hàng đợi chỉ giữ khi app đang mở, nên lưu kết quả trước khi đóng; bản nháp tự lưu dùng cho dự án đang chỉnh. Dùng **Kiểm tra bản dịch** để rà soát toàn bộ trang của dự án trước khi xuất. Cảnh báo giúp tìm chữ chưa dịch, vùng thiếu hoặc tràn khung và thuật ngữ không nhất quán, không thay việc đọc soát.
 

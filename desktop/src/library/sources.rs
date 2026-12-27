@@ -158,7 +158,7 @@ impl Library {
         same_place(&home, url).then(|| source.login()).flatten()
     }
 
-    fn read(
+    pub(super) fn read(
         &self,
         url: &Url,
         login: Option<&Login>,

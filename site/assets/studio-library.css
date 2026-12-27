@@ -112,6 +112,27 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+.studio-library-title {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.studio-library-title:hover strong { color: var(--accent); }
+#library .studio-library-summary { max-width: 80ch; color: var(--ink); line-height: 1.6; }
+#library a:not(.btn) { color: var(--accent); }
+.studio-library-places { display: flex; flex-wrap: wrap; gap: 8px; }
+.studio-library-hint { justify-content: space-between; padding: 10px 12px; background: var(--studio-selected); border-radius: 8px; }
+#library .studio-library-hint p { color: var(--ink); }
+#studio-library-language { margin-inline-start: auto; }
 .studio-library-series small,
 .studio-library-list small { color: var(--muted); font-size: .76rem; }
 

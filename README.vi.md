@@ -74,7 +74,7 @@ LilyDive chỉ thao tác trong Studio, không điều khiển chương trình kh
 5. **Dàn chữ** đặt bản dịch vào trang để bạn chỉnh tiếp.
 6. **Xuất** thư mục trang PNG hoặc PSD tách lớp, PDF hay CBZ, hoặc lưu dự án LZP để làm tiếp.
 
-Bạn có thể bấm từng bước, hoặc để nút **Dịch trang** chạy liền cả chuỗi cho một trang hay mọi trang. **Theo lô** xếp nhiều chương chạy lần lượt. Tab **Tủ truyện** hiện các bộ truyện trong một thư mục trên máy, có ảnh bìa và dấu ở những chương đã dịch. Tab này cũng tìm chương trong Pepper&Carrot và các danh mục OPDS bạn thêm, như máy chủ Komga của bạn, rồi tải về để đọc hoặc chỉnh sửa.
+Bạn có thể bấm từng bước, hoặc để nút **Dịch trang** chạy liền cả chuỗi cho một trang hay mọi trang. **Theo lô** xếp nhiều chương chạy lần lượt. Tab **Tủ truyện** hiện các bộ truyện trong một thư mục trên máy, có ảnh bìa và dấu ở những chương đã dịch. Tab này cũng tìm chương trong Pepper&Carrot và các danh mục OPDS bạn thêm, như máy chủ Komga của bạn, rồi tải về để đọc hoặc chỉnh sửa. Với truyện khác, tab hiện phần giới thiệu ngắn và link tới chương trên trang của nhà xuất bản, để bạn bật **Đồng hành** dịch ngay trên màn hình.
 
 Các công cụ chỉnh tay:
 
@@ -153,6 +153,7 @@ Lần đầu mở, app hiện **Hướng dẫn** với một trang tập. Lần 
 | Google Dịch | Lời thoại |
 | ChatGPT hoặc API Key | Lời thoại. Trong Studio, model đọc được ảnh còn nhận cả ảnh trang; trong Đồng hành thì không |
 | Chat với Agent | Tin nhắn và đoạn chat gần đây, tới model bạn nối |
+| **Tìm trên mạng** trong Tủ truyện | Tên truyện bạn tìm, tới MangaDex và các danh mục bạn đã thêm; tên bộ bạn mở, tới Wikipedia |
 | LilyDive, khi yêu cầu cần model | Yêu cầu của bạn, tên các nút và chữ trong các ô đang hiện, gồm cả lời thoại. Không gửi ảnh và API Key |
 
 Với Ollama và LM Studio, dữ liệu tới chương trình đó trên máy bạn. Model được tải từ Hugging Face. App hỏi GitHub xem có bản mới không khi mở và sau mỗi sáu giờ. App không gửi thống kê sử dụng.

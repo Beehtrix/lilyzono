@@ -74,7 +74,7 @@ LilyDive n'agit que dans Studio et ne contrôle aucun autre programme.
 5. **Typeset** place la traduction sur la page ; vous pouvez ensuite l'ajuster.
 6. **Exportez** un dossier de pages PNG ou PSD avec des calques séparés, un PDF ou un CBZ, ou enregistrez un projet LZP pour continuer plus tard.
 
-Lancez les étapes une par une, ou laissez **Translate page** les faire toutes pour une page ou pour toutes. **Batch** traite plusieurs chapitres à la suite. L'onglet **Bookshelf** montre les bandes dessinées d'un dossier de votre ordinateur, avec leurs couvertures et une marque sur les chapitres déjà traduits. Il cherche aussi des chapitres dans Pepper&Carrot et dans les catalogues OPDS que vous ajoutez, comme votre serveur Komga, et les télécharge pour les lire ou les retoucher.
+Lancez les étapes une par une, ou laissez **Translate page** les faire toutes pour une page ou pour toutes. **Batch** traite plusieurs chapitres à la suite. L'onglet **Bookshelf** montre les bandes dessinées d'un dossier de votre ordinateur, avec leurs couvertures et une marque sur les chapitres déjà traduits. Il cherche aussi des chapitres dans Pepper&Carrot et dans les catalogues OPDS que vous ajoutez, comme votre serveur Komga, et les télécharge pour les lire ou les retoucher. Pour les autres œuvres, il affiche une courte présentation et des liens vers les chapitres sur le site de l'éditeur, où **Companion** peut les traduire à l'écran.
 
 Pour ajuster à la main :
 
@@ -153,6 +153,7 @@ Au premier démarrage, l'application ouvre son **Quick guide** avec une page d'e
 | Google Translate | Les dialogues |
 | ChatGPT ou une clé API | Les dialogues. Dans Studio, un modèle capable de lire les images reçoit aussi l'image de la page ; dans Companion, non |
 | Le chat de l'onglet Agent | Votre message et le chat récent, au modèle que vous avez connecté |
+| **Find online** dans Bookshelf | Le titre recherché, à MangaDex et aux catalogues ajoutés ; pour une œuvre ouverte, son nom à Wikipedia |
 | LilyDive, quand une demande a besoin d'un modèle | Votre demande, les noms des boutons et le texte des champs à l'écran, y compris les dialogues. Ni images ni clés API |
 
 Avec Ollama et LM Studio, ces données vont à ce programme sur votre ordinateur. Les modèles viennent de Hugging Face. L'application demande à GitHub s'il existe une nouvelle version au démarrage et toutes les six heures. Elle n'envoie aucune statistique d'utilisation.

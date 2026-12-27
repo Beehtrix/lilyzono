@@ -1888,6 +1888,7 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
       const chapter = (name, pages, translated, added) => ({ name, path: 'Đêm trăng/' + name, pages, translated, added });
       const web = title => ({ title, author: '', cover: null, count: null, open: null, get: null, unsupported: false, path: null });
       let downloads = [];
+      const moon = { id: 'a-1', title: 'Gió', original: '風', authors: ['An'], genres: ['Drama'], status: 'ongoing', year: 2020, chapters: null };
       const answers = {
         '/list': () => ({ folder: 'D:\\\\Truyen', unreadable: 0, series: [
           { name: 'Đêm trăng', cover: null, chapters: [chapter('Chương 10', null, false, 9), chapter('Chương 2', 20, true, 1), chapter('Chương 3', 18, false, 1)] },
@@ -1901,6 +1902,10 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
         '/download': query => { downloads.push({ id: downloads.length + 1, source: 'pepper', get: query.get('get'), series: query.get('series'), chapter: query.get('chapter'),
           state: 'done', received: 1, total: 1, problem: null, path: 'Gió/' + query.get('chapter') }); return { id: 1 }; },
         '/downloads': () => downloads,
+        '/titles': () => ({ titles: [moon] }),
+        '/title': () => ({ title: moon, summary: { text: 'Gió là truyện.', url: 'https://vi.wikipedia.org/wiki/Gio' },
+          places: [{ kind: 'original', site: 'shonenjumpplus.com', url: 'https://shonenjumpplus.com/1' }],
+          chapters: [['2', 'en'], ['2', 'vi'], ['1', 'vi']].map(([number, language]) => ({ number, title: 'T', language, site: 'mangaplus', url: 'https://mangaplus.shueisha.co.jp/' + number + language })) }),
       };
       window.fetch = async (address, options) => {
         const url = new URL(address, location.href);
@@ -1949,6 +1954,12 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
         one('#studio-library-find-online').click();
         await settle();
         const online = names('#studio-library-web h3, #studio-library-web section > p, #studio-library-web :is(strong, .studio-library-series small)');
+        one('.studio-library-title').click();
+        await settle();
+        const about = names('#studio-library-web > p, #studio-library-web h3, #studio-library-web li span');
+        const links = [...document.querySelectorAll('#studio-library-web a.btn')].map(link => link.target + ' ' + link.href).join();
+        const quiet = one('.studio-library-foot').checkVisibility();
+        one('#studio-library-back').click();
         one('#studio-library-web .studio-library-series').click();
         await settle();
         const rows = names('#studio-library-web li span, #studio-library-web li .btn');
@@ -1961,17 +1972,20 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
         const after = names('#studio-library-web li .btn:nth-child(3)');
         one('#mode-edit-tab').click();
         const kept = one('#workspace').checkVisibility() && document.querySelectorAll('#file-list .page-select').length === pages;
-        return { tab, shelf, newest, done, found, chapters, all, buttons, picked, marks, queued, swapped, online, rows, count, missing, sent, after, kept,
+        return { tab, shelf, newest, done, found, chapters, all, buttons, picked, marks, queued, swapped, online, rows, count, missing, sent, after, kept, about, links, quiet,
           asked: [...new Set(asked)].join() };
       } finally { window.fetch = realFetch; }
     })()`), {
       tab: 'true,true,false', shelf: 'Bão,Đêm trăng', newest: 'Đêm trăng,Bão', done: 'Đêm trăng', found: 'Đêm trăng', chapters: 'Chương 3',
       all: 'Chương 2,Chương 3,Chương 10', buttons: 'Đọc,Chỉnh sửa',
       picked: 'Đưa 2 chương vào Theo lô', marks: 'Đã dịch,Đã dịch,Chưa dịch', queued: 'Chap 2,Chap 10,Đêm trăng Chương 3,Đêm trăng Chương 10', swapped: true,
-      online: 'Pepper,Gió,3 chương,Komga,Máy chủ đòi đăng nhập, hoặc tên và mật khẩu chưa đúng.',
-      rows: 'Ch 1,Đọc,Đã có trong tủ,Chỉnh sửa,Ch 2,Đọc,Tải raw,Chỉnh sửa,Ch 3,Đọc,Tải raw,Chỉnh sửa,Ch 4', count: '3 chương', missing: 'Tải 2 chương',
+      online: 'Giới thiệu truyện,Gió,Pepper,Gió,3 chương,Komga,Máy chủ đòi đăng nhập, hoặc tên và mật khẩu chưa đúng.',
+      rows: 'Ch 1,Đọc,Đã có trong tủ,Chỉnh sửa,Ch 2,Đọc,Tải về,Chỉnh sửa,Ch 3,Đọc,Tải về,Chỉnh sửa,Ch 4', count: '3 chương', missing: 'Tải 2 chương',
       sent: 'Gió/Ch 2,Gió/Ch 3', after: 'Đã có trong tủ,Đã có trong tủ,Đã có trong tủ', kept: true,
-      asked: '/list,/mark,/sources,/browse,/download,/downloads',
+      about: '風 · An · Drama · 2020 · Đang ra,Gió là truyện. Wikipedia, CC BY-SA 4.0,2 chương trên trang chính thức,Chương 2: T,Chương 1: T,'
+        + 'Link từ MangaDex, chỉ hiện trang của nhà xuất bản. Có chương phải trả phí hoặc không mở được ở một số nước.',
+      links: '_blank https://shonenjumpplus.com/1,_blank https://mangaplus.shueisha.co.jp/2vi,_blank https://mangaplus.shueisha.co.jp/1vi', quiet: false,
+      asked: '/list,/mark,/titles,/sources,/browse,/title,/download,/downloads',
     }, 'The bookshelf tab finds chapters, puts them in the Batch queue, and lists and downloads those of the web');
     await cdp.evaluate(`document.querySelector('#studio-quality-open').click(); document.querySelector('#studio-quality-scan').click()`);
     await waitFor(() => cdp.evaluate(`!document.querySelector('#studio-quality-panel')?.hidden &&

@@ -61,6 +61,26 @@ export interface WebFeed {
   total: number | null;
 }
 
+export interface WebTitle {
+  id: string;
+  title: string;
+  /** Its name in the language it was written in. */
+  original: string;
+  authors: string[];
+  genres: string[];
+  status: string;
+  year: number | null;
+  /** How many there are, once it is over. */
+  chapters: string | null;
+}
+
+export interface WebTitleAbout {
+  title: WebTitle;
+  summary: { text: string; url: string } | null;
+  places: Array<{ kind: 'original' | 'english' | 'volumes'; site: string; url: string }>;
+  chapters: Array<{ number: string | null; title: string; language: string; site: string; url: string }>;
+}
+
 interface Problem {
   problem: string;
   detail: string;
@@ -199,6 +219,12 @@ export async function removeSource(source: string): Promise<void> {
 
 /** What a source starts with, what is at `open` in it, or what it finds. */
 export const browse = (source: string, at: { open?: string; search?: string } = {}): Promise<WebFeed> => ask('browse', { source, ...at });
+
+/** Comics with this name, told by MangaDex. */
+export const findTitles = async (search: string): Promise<WebTitle[]> => (await ask<{ titles: WebTitle[] }>('titles', { search })).titles;
+
+/** What there is to know about a comic, with addresses of its publishers only. */
+export const tellTitle = (id: string, language: string): Promise<WebTitleAbout> => ask('title', { id, language });
 
 /** Without a source `get` is the address of a CBZ, ZIP or PDF. */
 export async function startDownload(source: string, get: string, series: string, chapter: string): Promise<number> {

@@ -1,5 +1,6 @@
 import { onUiLanguageChange, t, tf } from '../i18n.js';
 import { askFor, make, messageOf } from './dialog.js';
+import { createLibraryAbout } from './library-about.js';
 import {
   addSource, browse, cancelDownload, matches, pictureUrl, problemText, readDownloads, readSources, removeSource, seriesOf, startDownload,
   type LibraryDownload, type LibrarySource, type WebEntry, type WebFeed,
@@ -57,6 +58,8 @@ export function createLibraryWeb(shelf: Shelf) {
   let watching = false;
   let problem = '';
 
+  const about = createLibraryAbout(() => shelf.changed());
+
   const level = (): Level | undefined => trail.at(-1);
   const chapters = (): WebEntry[] => level()?.feed?.entries.filter(entry => entry.get) ?? [];
   const downloadOf = (source: string, entry: WebEntry) => downloads.find(item => item.source === source && item.get === entry.get);
@@ -75,6 +78,8 @@ export function createLibraryWeb(shelf: Shelf) {
     problem = '';
     const mine = ++turn;
     results = new Map();
+    // One source chosen is searched alone.
+    void about.search(only ? '' : words);
     shelf.changed();
     try {
       sources = await readSources();
@@ -123,6 +128,7 @@ export function createLibraryWeb(shelf: Shelf) {
   }
 
   function back(): void {
+    if (about.title) return about.back();
     trail.pop();
     picked.clear();
     turn++;
@@ -247,7 +253,7 @@ export function createLibraryWeb(shelf: Shelf) {
       make('small', { textContent: entry.unsupported ? t('dyn.library.unsupported', 'Định dạng app chưa mở được') : choose ? '' : entry.author }));
     box.dataset.key = `box ${entry.get}`;
     if (!entry.get) return make('li', {}, name);
-    const state = entry.path ? t('dyn.library.inShelf', 'Đã có trong tủ') : busy ? t('dyn.library.downloading', 'Đang tải…') : t('dyn.library.download', 'Tải raw');
+    const state = entry.path ? t('dyn.library.inShelf', 'Đã có trong tủ') : busy ? t('dyn.library.downloading', 'Đang tải…') : t('dyn.library.download', 'Tải về');
     return make('li', {}, name,
       press('read', t('nav.read', 'Đọc'), () => openEntry(source, entry, series, true), busy),
       press('get', state, () => download(source, [{ get: entry.get!, title: entry.title }], series), Boolean(entry.path) || busy),
@@ -274,6 +280,10 @@ export function createLibraryWeb(shelf: Shelf) {
   }
 
   function render(): void {
+    if (about.title) {
+      view.replaceChildren(...about.render());
+      return;
+    }
     const at = level();
     const reading = (): HTMLElement => make('p', { textContent: t('dyn.library.searching', 'Đang tìm…') });
     if (at) {
@@ -281,7 +291,7 @@ export function createLibraryWeb(shelf: Shelf) {
         ...(at.feed ? listed(at.source, at.feed, at.title) : at.problem ? [] : [reading()]));
       return;
     }
-    view.replaceChildren(...sources.filter(source => !only || source.id === only).map(source => {
+    view.replaceChildren(...about.render(), ...sources.filter(source => !only || source.id === only).map(source => {
       const heading = make('div', { className: 'studio-library-bar' }, make('h3', { textContent: source.name }));
       if (source.url) {
         const remove = make('button', { type: 'button', className: 'btn btn-secondary', textContent: t('dyn.library.removeSource', 'Bỏ nguồn') });
@@ -309,6 +319,7 @@ export function createLibraryWeb(shelf: Shelf) {
     get problem(): string { return problem; },
     /** The series shown, and how many chapters it has. */
     get place(): { title: string; count: number | undefined } | undefined {
+      if (about.title) return { title: about.title, count: undefined };
       const at = level();
       if (!at) return undefined;
       const count = chapters().length;
@@ -317,7 +328,7 @@ export function createLibraryWeb(shelf: Shelf) {
     /** Chapters that can be ticked, and how many are. */
     get choice(): { open: number; picked: number } | undefined {
       const at = level();
-      if (!at || !chapters().length) return undefined;
+      if (about.title || !at || !chapters().length) return undefined;
       return { open: chapters().filter(entry => !entry.path).length, picked: picked.size };
     },
     pickAll(search: string): void {

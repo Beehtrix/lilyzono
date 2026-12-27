@@ -6,9 +6,11 @@
 //! never by the page, and only pictures and chapter files inside it are read.
 //! New chapters are added to it (library/add.rs), from files the user drops or
 //! from catalogs on the web (library/sources.rs); what is there is never changed
-//! or removed. The folder, the catalogs and the chapters marked as translated are
+//! or removed. It also tells about a comic and where its publisher shows it
+//! (library/about.rs). The folder, the catalogs and the chapters marked as translated are
 //! kept in `%LOCALAPPDATA%\Lilyzono\library.json`.
 
+mod about;
 mod add;
 mod catalog;
 mod sources;
@@ -597,6 +599,8 @@ impl Library {
                 value("open").as_deref(),
                 value("search").as_deref(),
             ),
+            ("POST", "/titles") => self.titles(&text("search")),
+            ("POST", "/title") => self.title(&text("id"), &text("language")),
             ("GET", "/picture") => self.picture(&text("source"), &text("url")),
             ("POST", "/download") => self.download(
                 &text("source"),

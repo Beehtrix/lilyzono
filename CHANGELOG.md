@@ -4,6 +4,7 @@
 
 - **Bookshelf** is a third tab beside **Read** and **Edit**. It shows the comics in a folder on your computer: series with covers, their chapters, and which ones you have translated. Search, filter and sort them, open a chapter to read or to edit, or add several to **Batch** at once. It reads folders of pictures and CBZ, ZIP and PDF files. Files and folders you add or drop on it are copied into the folder; nothing there is replaced.
 - **Find online** in the bookshelf searches for a title, shows how many chapters a series has, and downloads the ones you choose, or opens them to read or edit. It searches Pepper&Carrot (CC BY 4.0) and the OPDS 1.2 catalogs you add, such as a Komga, Kavita or Calibre server, and takes direct links to CBZ, ZIP and PDF files. It does not take pictures out of web pages, and CBR and RAR files are not supported.
+- **About the comic** in the same search tells the authors, genres, year and status of a comic, with a summary from Wikipedia, and links to its chapters on the sites of publishers such as MANGA Plus and Shonen Jump+. The links open in your browser; call the **Companion** to translate there. Facts and links come from MangaDex, and links to any other site are left out.
 
 ## [v0.12.0](https://github.com/lilyzono-world/lilyzono/tree/v0.12.0) — Exports are folders, not ZIP files
 
