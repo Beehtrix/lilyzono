@@ -7,6 +7,7 @@
 - **About the comic** in the same search tells the authors, genres, year and status of a comic, with a summary from Wikipedia, and links to its chapters on the sites of publishers such as MANGA Plus and Shonen Jump+. The links open in your browser. Facts and links come from MangaDex, and links to any other site are left out.
 - **Read translated** opens a Japanese, Korean or Chinese original on the site of its publisher, and the **Companion** finds that browser window and translates it, in the language of the comic whatever Studio is set to. When it does not find the window within 30 seconds, it shows the list of windows as before.
 - The **Companion** leaves out the tabs and the address bar when you keep the whole window of Chrome, Edge or another Chromium browser.
+- The **Fast** preview of the Companion no longer paints over the outline of a balloon and the drawing beside it.
 
 ## [v0.12.0](https://github.com/lilyzono-world/lilyzono/tree/v0.12.0) — Exports are folders, not ZIP files
 

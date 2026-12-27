@@ -54,7 +54,92 @@ pub fn displacement(old: &[u8], new: &[u8], w: usize, h: usize) -> Option<i32> {
     matched
 }
 
-/// Paint only the selected text box. Sample the surrounding ring, not the
+/// A line that is still there this far outside the box is no part of its
+/// lettering, which may touch the edge of the box or stick out a little.
+const REACH: usize = 5;
+/// How far a channel may be from the paper before the pixel counts as drawn.
+const DRAWN: u8 = 48;
+
+/// Which pixels of the box lie inside its balloon. The corners of a box often
+/// reach over the outline: a drawn line that comes in from outside is kept, and
+/// so is all that lies behind it. None when such a line runs through the
+/// middle, as it does with lettering on a drawing.
+fn inside(
+    source: &[u8],
+    w: usize,
+    h: usize,
+    [l, t, r, b]: [usize; 4],
+    paper: [u8; 3],
+) -> Option<Vec<bool>> {
+    let (left, top) = (l.saturating_sub(REACH), t.saturating_sub(REACH));
+    let (right, bottom) = ((r + REACH).min(w), (b + REACH).min(h));
+    let (width, height) = (right - left, bottom - top);
+    let drawn = |x: usize, y: usize| {
+        let i = ((top + y) * w + left + x) * 4;
+        (0..3).any(|c| source[i + c].abs_diff(paper[c]) > DRAWN)
+    };
+    // The sides of the picture itself are no outside: a glyph may be cut there.
+    let outside = |x: usize, y: usize| {
+        (left + x + REACH == l)
+            || (top + y + REACH == t)
+            || (left + x + 1 == r + REACH)
+            || (top + y + 1 == b + REACH)
+    };
+    let around = |at: usize| {
+        let (x, y) = (at % width, at / width);
+        (y.saturating_sub(1)..(y + 2).min(height))
+            .flat_map(move |v| (x.saturating_sub(1)..(x + 2).min(width)).map(move |u| (u, v)))
+    };
+    let mut line = vec![false; width * height];
+    let mut next: Vec<usize> = (0..width * height)
+        .filter(|at| outside(at % width, at / width) && drawn(at % width, at / width))
+        .collect();
+    next.iter().for_each(|&at| line[at] = true);
+    while let Some(at) = next.pop() {
+        for (x, y) in around(at) {
+            let to = y * width + x;
+            if !line[to] && drawn(x, y) {
+                line[to] = true;
+                next.push(to);
+            }
+        }
+    }
+    // From the middle half of the box to wherever no line is in the way.
+    let (cols, rows) = (r - l, b - t);
+    let middle_x = l - left + cols / 4..l - left + cols - cols / 4;
+    let middle_y = t - top + rows / 4..t - top + rows - rows / 4;
+    let mut found = vec![false; width * height];
+    for y in middle_y {
+        for x in middle_x.clone() {
+            if line[y * width + x] {
+                return None;
+            }
+            found[y * width + x] = true;
+            next.push(y * width + x);
+        }
+    }
+    while let Some(at) = next.pop() {
+        let (x, y) = (at % width, at / width);
+        for (dx, dy) in [(0, 1), (1, 0), (1, 2), (2, 1)] {
+            let (Some(u), Some(v)) = ((x + dx).checked_sub(1), (y + dy).checked_sub(1)) else {
+                continue;
+            };
+            if u < width && v < height && !line[v * width + u] && !found[v * width + u] {
+                found[v * width + u] = true;
+                next.push(v * width + u);
+            }
+        }
+    }
+    Some(
+        (t..b)
+            .flat_map(|y| (l..r).map(move |x| (y - top) * width + x - left))
+            // The soft edge of the line stays as well.
+            .map(|at| found[at] && !around(at).any(|(x, y)| line[y * width + x]))
+            .collect(),
+    )
+}
+
+/// Paint only the selected text box, and of that what lies in the balloon. Sample the surrounding ring, not the
 /// lettering itself. Medians resist isolated ink and panel lines.
 pub fn paper(source: &[u8], overlay: &mut [u8], w: usize, h: usize, bounds: [usize; 4]) -> bool {
     let [l, t, r, b] = bounds;
@@ -88,12 +173,15 @@ pub fn paper(source: &[u8], overlay: &mut [u8], w: usize, h: usize, bounds: [usi
             })
             .unwrap_or(0) as u8
     });
+    let inside = inside(source, w, h, bounds, [red, green, blue]);
     for y in t..b {
-        for px in overlay[(y * w + l) * 4..(y * w + r) * 4]
+        let row = overlay[(y * w + l) * 4..(y * w + r) * 4]
             .as_chunks_mut::<4>()
-            .0
-        {
-            px.copy_from_slice(&[red, green, blue, 255]);
+            .0;
+        for (x, px) in row.iter_mut().enumerate() {
+            if inside.as_ref().is_none_or(|it| it[(y - t) * (r - l) + x]) {
+                px.copy_from_slice(&[red, green, blue, 255]);
+            }
         }
     }
     true
@@ -141,5 +229,48 @@ mod tests {
             16
         );
         assert!(!paper(&src, &mut layer, 10, 10, [0, 0, 11, 10]));
+    }
+
+    /// A round balloon on a black page with a word in it, and what is painted
+    /// of the box around the word.
+    fn balloon(also: impl Fn(usize, usize) -> bool) -> (Vec<u8>, Vec<bool>) {
+        let (side, box_) = (120, [24, 24, 96, 96]);
+        let mut page = Vec::new();
+        for (y, x) in (0..side).flat_map(|y| (0..side).map(move |x| (y, x))) {
+            let far = (x as f64 - 60.0).hypot(y as f64 - 60.0);
+            let word = (24..96).contains(&x) && (56..64).contains(&y) && x % 8 < 4;
+            let dark = far > 46.0 || word || also(x, y);
+            page.extend(if dark {
+                [0, 0, 0, 255]
+            } else {
+                [250, 250, 250, 255]
+            });
+        }
+        let mut layer = vec![0; page.len()];
+        assert!(paper(&page, &mut layer, side, side, box_));
+        let painted = layer.as_chunks::<4>().0.iter().map(|p| p[3] != 0);
+        (page, painted.collect())
+    }
+
+    #[test]
+    fn fast_paper_stays_inside_the_balloon() {
+        let (_, painted) = balloon(|_, _| false);
+        let at = |x: usize, y: usize| painted[y * 120 + x];
+        // The corners of the box are outside.
+        assert!(
+            ![(24, 24), (95, 24), (24, 95), (95, 95)]
+                .map(|(x, y)| at(x, y))
+                .contains(&true)
+        );
+        // The word is covered, up to the edge of the box that it touches.
+        assert!((24..96).all(|x| (56..64).all(|y| at(x, y))));
+        assert!(at(60, 24) && at(60, 95));
+    }
+
+    #[test]
+    fn fast_paper_covers_the_whole_box_on_a_drawing() {
+        // A line through the middle: the lettering may hang on it.
+        let (_, painted) = balloon(|x, y| x.abs_diff(y) < 2);
+        assert_eq!(painted.iter().filter(|p| **p).count(), 72 * 72);
     }
 }
