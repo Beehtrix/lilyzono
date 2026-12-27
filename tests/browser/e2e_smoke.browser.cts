@@ -218,7 +218,8 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
       const state = await cdp.evaluate(`(() => {
         const tabs = document.querySelector('.app-mode-tabs');
         const rect = tabs.getBoundingClientRect();
-        const header = tabs.parentElement;
+        const shelf = document.querySelector('#studio-library-open').getBoundingClientRect();
+        const header = tabs.closest('.header-inner');
         const right = header.getBoundingClientRect().right - parseFloat(getComputedStyle(header).paddingRight);
         if (innerWidth <= 760) {
           const discord = header.querySelector('#join-discord').getBoundingClientRect();
@@ -229,9 +230,9 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
           }
         }
         return { labels: [...tabs.children].map(el => el.textContent.trim()),
-          rightAligned: Math.abs(rect.right - right) <= 1, topRow: rect.top < document.querySelector('#brand-home').getBoundingClientRect().bottom };
+          shelfBeside: shelf.left >= rect.right && shelf.left - rect.right < 12, rightAligned: Math.abs(shelf.right - right) <= 1, topRow: rect.top < document.querySelector('#brand-home').getBoundingClientRect().bottom };
       })()`);
-      assert.deepEqual(state, { labels: ['Đọc', 'Chỉnh sửa'], rightAligned: true, topRow: true });
+      assert.deepEqual(state, { labels: ['Đọc', 'Chỉnh sửa'], shelfBeside: true, rightAligned: true, topRow: true });
     };
     await checkModeSwitch();
 

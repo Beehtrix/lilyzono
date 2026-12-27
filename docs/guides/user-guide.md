@@ -85,7 +85,7 @@ Press `?` for all keyboard shortcuts.
 
 ## Bookshelf
 
-**Bookshelf** shows the comics in one folder on your computer. Press **Choose comic folder…** the first time; the app remembers it and reads it again each time you open the shelf, so new chapters are there.
+**Bookshelf**, beside **Edit** in the top bar, shows the comics in one folder on your computer. Press **Choose comic folder…** the first time; the app remembers it and reads it again each time you open the shelf, so new chapters are there.
 
 - Each folder in it is a series. A chapter is a folder of pictures or a CBZ, ZIP or PDF file, also inside volume folders. A folder with nothing but pages is a one-shot with a cover of its own. If you choose the folder of a single series, its chapters are shown under the name of that folder.
 - The cover is a picture named `cover`, `folder` or `poster` beside the chapters, or else the first page. A series of PDF files shows its first letter.

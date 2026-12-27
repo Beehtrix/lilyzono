@@ -20,6 +20,12 @@ html[data-shell="desktop"] .studio :is(input, textarea, [contenteditable="true"]
   }
   #lily-dive-toggle[aria-pressed="true"] { background: var(--studio-selected); color: var(--accent); }
   html[data-shell="desktop"] .studio[data-app-mode="edit"] #open-guide svg { width: 14px; height: 14px; }
+  /* Icons only: LilyDive's flower needs the middle of the top bar. */
+  html[data-shell="desktop"] .studio[data-app-mode="edit"] :is(#about-feedback, .desktop-language) span { display: none; }
+  @media (max-width: 1060px) {
+    /* It is also in the Help menu. */
+    html[data-shell="desktop"] .studio[data-app-mode="edit"] .header-inner > .header-actions > #open-guide:not([hidden]) { display: none; }
+  }
 
   /* Toolbar: one pipeline, read left to right. */
   html[data-shell="desktop"] .studio[data-app-mode="edit"] :is(#canvas-heading, .desk-stage-label) { display: none; }

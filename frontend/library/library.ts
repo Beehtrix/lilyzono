@@ -30,11 +30,9 @@ const message = (error: unknown): string => error instanceof Error ? error.messa
 
 /** The bookshelf: series with covers, the chapters of one, and which are translated. */
 export function setupLibrary({ openChapter, addToBatch }: LibraryActions): void {
-  const anchor = maybeById('add-pages');
-  if (!anchor || maybeById('studio-library-open')) return;
+  const launch = maybeById('studio-library-open');
+  if (!launch) return;
 
-  const launch = button('open');
-  launch.setAttribute('aria-haspopup', 'dialog');
   const back = button('back');
   const title = make('h2', { id: 'studio-library-title' });
   const close = button('close');
@@ -52,7 +50,6 @@ export function setupLibrary({ openChapter, addToBatch }: LibraryActions): void 
     make('header', { className: 'studio-library-bar' }, back, title, close),
     make('div', { className: 'studio-library-bar' }, search, choose), folder, status, shelf, list, footer);
   dialog.setAttribute('aria-labelledby', title.id);
-  launch.setAttribute('aria-controls', dialog.id);
 
   let library: Library = { folder: null };
   /** The name of the series whose chapters are shown. */
@@ -127,7 +124,6 @@ export function setupLibrary({ openChapter, addToBatch }: LibraryActions): void 
 
   function render(): void {
     const series = current();
-    launch.textContent = t('dyn.library.title', 'Tủ truyện');
     title.textContent = series?.name ?? t('dyn.library.title', 'Tủ truyện');
     back.textContent = t('dyn.library.back', '← Tủ truyện');
     back.hidden = !series;
@@ -275,7 +271,6 @@ export function setupLibrary({ openChapter, addToBatch }: LibraryActions): void 
   });
   onStudioProcessingChange(() => { if (dialog.open) render(); });
   onUiLanguageChange(render);
-  anchor.insertAdjacentElement('afterend', launch);
   document.body.append(dialog);
   render();
 }
