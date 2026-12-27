@@ -452,6 +452,8 @@ type RetranslateHandler = (
 
 export interface TypesetSession {
   readonly completed: number;
+  /** Some dialogue has its translation. */
+  readonly translated: boolean;
   setRetranslate?(handler: RetranslateHandler): void;
   getChapterMemory?(): ChapterPronounMemory;
   removePage(files: ReadonlyArray<File>, index: number): void;
@@ -1589,6 +1591,9 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
   return {
     get completed() {
       return pages.length;
+    },
+    get translated() {
+      return pages.some(page => page.entries.some(entry => entry.translation.trim()));
     },
     setRetranslate(handler) {
       retranslateHandler = handler;

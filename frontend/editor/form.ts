@@ -110,9 +110,12 @@ export function appendStudioPages(files: File[]): void {
   setStatus(tf('dyn.form.addedImages', 'Đã thêm {count} ảnh.', { count: files.length }));
 }
 
+/** `chapter`: a whole chapter, its pages in order, that takes the place of the open pages. */
+export type AcceptFiles = (fileList: FileList | File[] | null | undefined, chapter?: boolean) => Promise<void>;
+
 export function setupDropzone(
   openLayerFile?: (file: File) => Promise<boolean>,
-): (fileList: FileList | File[] | null | undefined) => Promise<void> {
+): AcceptFiles {
   const dropzone = byId('dropzone');
   const surface = byId('canvas-surface');
   const fileInput = byId<HTMLInputElement>('file-input');
@@ -130,18 +133,18 @@ export function setupDropzone(
     setStatus('');
   }
 
-  async function addImages(valid: File[]): Promise<void> {
+  async function addImages(valid: File[], chapter: boolean): Promise<void> {
     hideRecoveryBanner();
     setStudioReading(false);
-    valid.sort((a, b) => filenames.compare(a.name, b.name) || a.name.localeCompare(b.name, 'vi'));
+    if (!chapter) valid.sort((a, b) => filenames.compare(a.name, b.name) || a.name.localeCompare(b.name, 'vi'));
     if (!valid.length) return;
-    if (state.files.length + valid.length > STUDIO_PAGE_LIMIT) throw new Error(tooManyPages());
+    const open = chapter ? 0 : state.files.length;
+    if (open + valid.length > STUDIO_PAGE_LIMIT) throw new Error(tooManyPages());
     const { files, strips, rough } = await splitLongStrips(valid, setStatus);
-    if (state.files.length + files.length > STUDIO_PAGE_LIMIT) {
-      throw new Error(tf('dyn.strip.tooManyPages', 'Sau khi tách trang, chương này cần {count} trang, còn Studio mở tối đa {max} trang một lần.', { count: state.files.length + files.length, max: STUDIO_PAGE_LIMIT }));
+    if (open + files.length > STUDIO_PAGE_LIMIT) {
+      throw new Error(tf('dyn.strip.tooManyPages', 'Sau khi tách trang, chương này cần {count} trang, còn Studio mở tối đa {max} trang một lần.', { count: open + files.length, max: STUDIO_PAGE_LIMIT }));
     }
-    const adding = state.files.length > 0;
-    if (!adding) setFiles(files);
+    if (!open) setFiles(files);
     else appendStudioPages(files);
     const count = files.length;
     // Shown as an error because the edit view hides every other message, and these pages need a look.
@@ -149,19 +152,19 @@ export function setupDropzone(
     else if (strips) setStatus(tf('dyn.strip.done', 'Đã tách {strips} dải ảnh dài: thêm {count} trang.', { strips, count }));
   }
 
-  async function importFiles(archives: File[], images: File[]): Promise<void> {
+  async function importFiles(archives: File[], images: File[], chapter: boolean): Promise<void> {
     setProcessing(true);
     try {
       const collected = [...images];
       for (const archive of archives) {
-        const remaining = STUDIO_PAGE_LIMIT - state.files.length - collected.length;
+        const remaining = STUDIO_PAGE_LIMIT - (chapter ? 0 : state.files.length) - collected.length;
         if (remaining <= 0) {
           throw new Error(tooManyPages());
         }
         setStatus(tf('dyn.form.extracting', 'Đang giải nén ảnh từ {name}…', { name: archive.name }));
         collected.push(...(await readImageArchive(archive, remaining)));
       }
-      await addImages(collected);
+      await addImages(collected, chapter);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : String(error), true);
     } finally {
@@ -169,7 +172,7 @@ export function setupDropzone(
     }
   }
 
-  async function acceptFiles(fileList: FileList | File[] | null | undefined): Promise<void> {
+  async function acceptFiles(fileList: FileList | File[] | null | undefined, chapter = false): Promise<void> {
     if (state.processing) return;
     const all = Array.from(fileList || []);
     if (!all.length) return;
@@ -201,7 +204,7 @@ export function setupDropzone(
       );
       return;
     }
-    await importFiles(archives, images);
+    await importFiles(archives, images, chapter);
   }
 
   dropzone.addEventListener('click', () => fileInput.click());
@@ -508,10 +511,11 @@ async function exportStudio(format: 'lzp' | 'pdf' | 'png' | 'psd' | 'txt'): Prom
       }
     } else if (format === 'lzp') await uploadTypeset.downloadProject(setStatus);
     else if (format === 'pdf') await uploadTypeset.downloadPdf('lilyzono-manga', setStatus);
-    else {
-      setSavedFolder(await uploadTypeset.savePages(format, setStatus));
-      return;
+    else setSavedFolder(await uploadTypeset.savePages(format, setStatus));
+    if (format !== 'txt' && format !== 'lzp' && uploadTypeset.translated && uploadTypeset.completed === state.files.length) {
+      for (const listener of exportListeners) listener();
     }
+    if (format === 'png' || format === 'psd') return;
     setStatus(t('dyn.form.downloadRequested', 'Đã gửi yêu cầu tải tệp.'));
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error), true);
@@ -542,6 +546,13 @@ export function updateTranslateButton(): void {
     const el = maybeById<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(id);
     if (el) el.disabled = state.processing || (pending && id.startsWith(state.translationMode));
   }
+}
+
+const exportListeners = new Set<() => void>();
+
+/** After the translated chapter was saved as pictures or a PDF, with every page done. */
+export function onStudioExported(listener: () => void): void {
+  exportListeners.add(listener);
 }
 
 const processingListeners = new Set<() => void>();

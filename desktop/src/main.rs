@@ -12,7 +12,11 @@ mod engine;
 mod follow;
 mod install;
 #[cfg(windows)]
+mod library;
+#[cfg(windows)]
 mod overlay;
+#[cfg(windows)]
+mod route;
 #[cfg(windows)]
 mod save;
 mod state;
@@ -431,8 +435,9 @@ mod desktop {
         // WebView2 handles file pickers and downloads of one file through its
         // normal UI; there is no localhost server. Only this WebView uses the
         // app's custom routes: bundled Studio files, native inference,
-        // companion capture, the opt-in command planner and saving an export
-        // as a folder, which only makes new files (save.rs).
+        // companion capture, the opt-in command planner, saving an export as a
+        // folder, which only makes new files (save.rs), and reading comics from
+        // the one folder the user chose for the bookshelf (library.rs).
         let pack = install_dir()
             .ok_or_else(|| io::Error::other("Missing install folder"))?
             .join(studio::PACK);
@@ -446,6 +451,7 @@ mod desktop {
         let native = engine::create(&home);
         let planner = agent::Agent::new(&home);
         let saver = save::create(window.hwnd());
+        let shelf = library::create(&home, window.hwnd());
         let follower = Follower::new({
             let proxy = proxy.clone();
             move |news| {
@@ -475,6 +481,10 @@ mod desktop {
             .with_asynchronous_custom_protocol(save::SCHEME.into(), move |_, request, responder| {
                 save::serve(&saver, request, responder)
             })
+            .with_asynchronous_custom_protocol(
+                library::SCHEME.into(),
+                move |_, request, responder| library::serve(&shelf, request, responder),
+            )
             .with_asynchronous_custom_protocol(follow::SCHEME.into(), {
                 let follower = Arc::clone(&follower);
                 move |_, request, responder| follow::serve(&follower, request, responder)

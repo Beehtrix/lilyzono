@@ -83,6 +83,18 @@ Press `?` for all keyboard shortcuts.
 - **File → Save comparison picture** writes the original and the result of the page side by side as one PNG, both at full size. While comparing, **Split at the line** saves one page that changes from the original to the result at the divider.
 - **File → Export** writes a folder of PNG or PSD pages, or one PDF, with every page of the chapter. The folder is made in **Downloads**, and **Open folder** in the status line shows it; an earlier export with the same name is kept. Pages you did nothing on, such as those without dialogue, go along as they are. The PSD files keep the cleaned picture and the lettering on separate layers. Export commands wait while a page is being processed.
 
+## Bookshelf
+
+**Bookshelf** shows the comics in one folder on your computer. Press **Choose comic folder…** the first time; the app remembers it and reads it again each time you open the shelf, so new chapters are there.
+
+- Each folder in it is a series. A chapter is a folder of pictures or a CBZ, ZIP or PDF file, also inside volume folders. A folder with nothing but pages is a one-shot with a cover of its own. If you choose the folder of a single series, its chapters are shown under the name of that folder.
+- The cover is a picture named `cover`, `folder` or `poster` beside the chapters, or else the first page. A series of PDF files shows its first letter.
+- The search takes words from the series and the chapter, with or without accents: `moon 12`.
+- **Open** puts the chapter in the Studio in place of the pages that are open, after asking. To translate several, tick them, or press **Select chapters not translated yet**, then add them to **Batch**.
+- A chapter is marked **Translated** when you export it as PNG, PSD or PDF from the Studio with every page done, or export it from Batch after **Translate and typeset**. Click the mark to change it yourself.
+
+The app only reads this folder and changes nothing in it. The bookshelf does not search or download comics from the internet.
+
 ## Several chapters
 
 **Batch** takes CBZ, ZIP and PDF files or chapter folders, works through them one at a time and can pause after a page. It uses the translator and languages set in the Studio, and does not touch the project you have open. When a page fails, the chapter shows which one and why; retry goes on from that page, and skipping the chapter keeps its finished pages for the export. Save the results before you close the app: the queue is not saved. PNG and PSD become a folder of pages, with a folder for each chapter when there are several; PDF and CBZ become one file for each chapter. **Save to Downloads** puts them in Downloads, **Choose where to save…** in a place you pick. A chapter saved as CBZ can hold 512 MiB.

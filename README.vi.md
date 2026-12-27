@@ -74,7 +74,7 @@ LilyDive chỉ thao tác trong Studio, không điều khiển chương trình kh
 5. **Dàn chữ** đặt bản dịch vào trang để bạn chỉnh tiếp.
 6. **Xuất** thư mục trang PNG hoặc PSD tách lớp, PDF hay CBZ, hoặc lưu dự án LZP để làm tiếp.
 
-Bạn có thể bấm từng bước, hoặc để nút **Dịch trang** chạy liền cả chuỗi cho một trang hay mọi trang. **Theo lô** xếp nhiều chương chạy lần lượt.
+Bạn có thể bấm từng bước, hoặc để nút **Dịch trang** chạy liền cả chuỗi cho một trang hay mọi trang. **Theo lô** xếp nhiều chương chạy lần lượt. **Tủ truyện** hiện các bộ truyện trong một thư mục trên máy, có ảnh bìa và dấu ở những chương đã dịch.
 
 Các công cụ chỉnh tay:
 

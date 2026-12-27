@@ -2,6 +2,7 @@ import { setupAppShell } from './app-shell.js';
 import { setStudioReading, setupAppMode } from './app-mode.js';
 import { getUiLanguage, localize, setupUiLanguageToggle, t } from './i18n.js';
 import { setupStudioBatch } from './batch/batch.js';
+import { setupLibrary } from './library/library.js';
 import { setupStudioAgent } from './agent/agent.js';
 import { setupOnboarding } from './onboarding.js';
 import { openProjectFile, saveStudioDraft, uploadTypeset } from './editor/form.js';
@@ -45,7 +46,8 @@ function bootstrap(): void {
   });
 
   setupSharedTranslationSettings();
-  setupStudioBatch();
+  const addToBatch = setupStudioBatch();
+  if (addToBatch) setupLibrary({ openChapter: files => acceptFiles(files, true), addToBatch });
   setupStudioAgent();
   setupQualityTools();
   setupGlossary(() => {

@@ -29,7 +29,7 @@ function load(bundle = core, globals = {}) {
     Blob, File, TextEncoder, TextDecoder, URL, URLSearchParams, AbortController, AbortSignal, setTimeout, clearTimeout,
     fetch: () => assert.fail('Studio batch tests must not fetch'),
     document: { createElement: () => canvas(), addEventListener() {} },
-    window: { location: { hostname: 'localhost', href: 'http://localhost/' } },
+    window: { location: { hostname: 'localhost', href: 'http://localhost/' }, confirm: () => true },
     createImageBitmap: async () => ({ width: 2, height: 3, close() {} }),
     Image: loadedImage(2, 3),
     ...globals,
@@ -497,6 +497,34 @@ test('Studio batch mounts once, switches language, and only uses a detached sess
   await get('studio-batch-save').click();
   assert.equal(get('studio-batch-status').textContent, 'Could not save: The disk is full.');
   assert.equal(app.editorState.processing, false);
+});
+
+test('chapters of the bookshelf are read in their turn, and told when their translation is saved', async () => {
+  const { app, get, saver } = batchUiFixture();
+  wasm(app);
+  app.editorState.translationMode = 'local';
+  const addToBatch = app.setupStudioBatch();
+  const read = [], done = [];
+  const chapter = name => ({ label: name, path: name, pageCount: 1, saved: () => done.push(name),
+    input: { load: async () => { read.push(name); return { images: [image(`${name}.png`)] }; } } });
+  addToBatch([chapter('A 2'), chapter('A 1')]);
+  assert.equal(get('studio-batch-dialog').open, true);
+  assert.deepEqual(read, []);
+  await get('studio-batch-start').click();
+  assert.deepEqual(read, ['A 2', 'A 1'], 'in the order given');
+  assert.deepEqual(done, []);
+  saver.cancelled = true;
+  await get('studio-batch-save-to').click();
+  assert.deepEqual(done, [], 'nothing was saved');
+  await get('studio-batch-save').click();
+  assert.deepEqual(done, ['A 2', 'A 1']);
+
+  get('studio-batch-clear').click();
+  get('studio-batch-action').value = 'cleanup';
+  addToBatch([chapter('A 3')]);
+  await get('studio-batch-start').click();
+  await get('studio-batch-save').click();
+  assert.deepEqual(done, ['A 2', 'A 1'], 'erasing the text is not a translation');
 });
 
 test('Studio cleanup never reads or forwards JVR settings, even for a non-Japanese page', async () => {

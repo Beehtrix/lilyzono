@@ -5,10 +5,17 @@ export type BatchStage = 'full' | 'cleanup';
 type BatchStatus = 'pending' | 'running' | 'paused' | 'error' | 'completed' | 'skipped';
 export type BatchIssue = 'archive' | 'pages' | 'settings' | 'changed' | 'process';
 
-interface BatchSource {
+type BatchFiles = { archive: File } | { images: File[] };
+
+export interface BatchSource {
   label: string;
   path: string;
-  input: { archive: File } | { images: File[] };
+  /** `load` reads the chapter when its turn comes. */
+  input: BatchFiles | { load(): Promise<BatchFiles> };
+  /** Known before the chapter is read. */
+  pageCount?: number;
+  /** Called once the finished chapter, translated, was exported. */
+  saved?(): void;
 }
 
 export interface BatchChapter {
@@ -21,6 +28,9 @@ export interface BatchChapter {
   readonly issue?: BatchIssue;
   /** Which page a failed run stopped at, from 1, and why. */
   readonly failure?: { page: number; message: string };
+  /** What was done with it. */
+  readonly stage?: BatchStage;
+  readonly saved?: () => void;
   /** The finished pages, of a skipped chapter as well. */
   readonly result?: readonly PageState[];
 }
@@ -115,10 +125,10 @@ export function createStudioBatchQueue(services: BatchServices) {
     get stopping(): boolean { return stopping; },
     add(sources: readonly BatchSource[]): void {
       if (busy) return;
-      for (const { label, path, input } of sources) {
+      for (const { label, path, input, pageCount, saved } of sources) {
         chapters.push({
-          id: nextId++, label, path, input, status: 'pending',
-          pageCount: 'images' in input ? input.images.length : 0, done: 0,
+          id: nextId++, label, path, input, saved, status: 'pending',
+          pageCount: pageCount ?? ('images' in input ? input.images.length : 0), done: 0,
         });
       }
       services.update();
@@ -174,8 +184,8 @@ export function createStudioBatchQueue(services: BatchServices) {
           row.issue = row.failure = undefined;
           services.update();
           if (!active) {
-            const input = row.input!;
             try {
+              const input = 'load' in row.input! ? await row.input.load() : row.input!;
               const images = 'archive' in input ? await services.readArchive(input.archive, MAX_CHAPTER_PAGES) : input.images;
               const files = await services.split(images);
               active = { files };
@@ -217,6 +227,7 @@ export function createStudioBatchQueue(services: BatchServices) {
               }
               row.result = pages;
               row.status = 'completed';
+              row.stage = stage;
               row.input = undefined;
               release();
             } else if (stopping) {

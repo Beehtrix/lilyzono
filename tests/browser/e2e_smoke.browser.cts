@@ -1882,6 +1882,52 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
       document.querySelector('#studio-batch-close').click();
       return hasQueue && !dialog.open && document.querySelectorAll('#file-list .page-select').length === 4;
     })()`), 'Batch adds local chapters in natural order without replacing the Studio project');
+    assert.deepEqual(await cdp.evaluate(`(async () => {
+      // Stands in for the app's own reader (desktop/src/library.rs).
+      const realFetch = window.fetch, asked = [];
+      const chapter = (name, pages, translated) => ({ name, path: 'Đêm trăng/' + name, pages, translated });
+      window.fetch = async (address, options) => {
+        const url = new URL(address, location.href);
+        if (url.host !== 'lilyzono-library.localhost') return realFetch(address, options);
+        asked.push(url.pathname);
+        return Response.json(url.pathname === '/list' ? { folder: 'D:\\\\Truyen', unreadable: 0, series: [
+          { name: 'Đêm trăng', cover: null, chapters: [chapter('Chương 10', null, false), chapter('Chương 2', 20, true), chapter('Chương 3', 18, false)] },
+          { name: 'Bão', cover: null, chapters: [chapter('Chương 1', 9, false)] },
+        ] } : null);
+      };
+      const settle = () => new Promise(resolve => setTimeout(resolve, 50));
+      const one = selector => document.querySelector(selector);
+      const names = selector => [...document.querySelectorAll(selector)].map(element => element.textContent).join();
+      try {
+        one('#studio-library-open').click();
+        await settle();
+        const shelf = names('.studio-library-series strong');
+        one('#studio-library-search').value = 'dem chuong 3';
+        one('#studio-library-search').dispatchEvent(new Event('input'));
+        const found = names('.studio-library-series strong');
+        one('.studio-library-series').click();
+        const chapters = names('#studio-library-chapters label span');
+        one('#studio-library-search').value = '';
+        one('#studio-library-search').dispatchEvent(new Event('input'));
+        const all = names('#studio-library-chapters label span');
+        one('#studio-library-pick').click();
+        const picked = one('#studio-library-batch').textContent;
+        document.querySelectorAll('.studio-library-mark')[1].click();
+        await settle();
+        const marks = [...document.querySelectorAll('.studio-library-mark')].map(mark => mark.textContent).join();
+        one('#studio-library-batch').click();
+        const queued = names('#studio-batch-queue strong');
+        const swapped = !one('#studio-library-dialog').open && one('#studio-batch-dialog').open;
+        window.confirm = () => true;
+        one('#studio-batch-clear').click();
+        one('#studio-batch-close').click();
+        return { shelf, found, chapters, all, picked, marks, queued, swapped, asked: asked.join() };
+      } finally { window.fetch = realFetch; }
+    })()`), {
+      shelf: 'Bão,Đêm trăng', found: 'Đêm trăng', chapters: 'Chương 3', all: 'Chương 2,Chương 3,Chương 10',
+      picked: 'Đưa 2 chương vào Theo lô', marks: 'Đã dịch,Đã dịch,Chưa dịch', queued: 'Chap 2,Chap 10,Đêm trăng Chương 3,Đêm trăng Chương 10', swapped: true,
+      asked: '/list,/mark',
+    }, 'The bookshelf finds chapters and puts them in the Batch queue without reading them');
     await cdp.evaluate(`document.querySelector('#studio-quality-open').click(); document.querySelector('#studio-quality-scan').click()`);
     await waitFor(() => cdp.evaluate(`!document.querySelector('#studio-quality-panel')?.hidden &&
       document.querySelector('#studio-quality-panel .studio-quality-hint:nth-of-type(1)') &&

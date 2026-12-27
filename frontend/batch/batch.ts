@@ -6,7 +6,7 @@ import { abortBrowserModelDownload } from '../translation/browser-llm.js';
 import { maybeById } from '../types/dom.js';
 import { openSavedFolder } from '../project/save-folder.js';
 import { saveStudioBatch, StudioBatchExportLimit, type BatchFormat } from './batch-export.js';
-import { createStudioBatchQueue, groupStudioBatch, type BatchChapter, type BatchIssue } from './batch-queue.js';
+import { createStudioBatchQueue, groupStudioBatch, type BatchChapter, type BatchIssue, type BatchSource } from './batch-queue.js';
 import { onStudioProcessingChange, setProcessing } from '../editor/form.js';
 import { prepareStudioBatch } from '../editor/process.js';
 import { editorState as state } from '../editor/state.js';
@@ -77,7 +77,8 @@ type Key = keyof typeof copy;
 const local = (key: Key) => copy[key][getUiLanguage() === 'en' ? 1 : 0];
 const issueKey: Record<BatchIssue, Key> = { archive: 'archive', pages: 'pageLimit', settings: 'settings', changed: 'changed', process: 'process' };
 
-export function setupStudioBatch(): void {
+/** Returns what adds chapters to the queue and shows it. */
+export function setupStudioBatch(): ((sources: BatchSource[]) => void) | undefined {
   const anchor = maybeById('add-pages');
   if (!anchor || typeof anchor.insertAdjacentElement !== 'function' || maybeById('studio-batch-open')) return;
   const dialog = document.createElement('dialog');
@@ -331,6 +332,9 @@ export function setupStudioBatch(): void {
         if (done === total) saveToBtn.disabled = true;
       }, signal);
       say(folder === undefined ? 'cancelled' : 'saved', folder);
+      if (folder !== undefined) {
+        for (const row of selected) if (row.status === 'completed' && row.stage === 'full') row.saved?.();
+      }
     } catch (error) {
       if (signal.aborted) say('cancelled');
       else if (error instanceof StudioBatchExportLimit) say('exportLimit');
@@ -393,4 +397,10 @@ export function setupStudioBatch(): void {
   anchor.insertAdjacentElement('afterend', launch);
   document.body.append(dialog);
   render();
+  return sources => {
+    if (state.processing || task) return;
+    say();
+    queue.add(sources);
+    if (!dialog.open) dialog.showModal();
+  };
 }

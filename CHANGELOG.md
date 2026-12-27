@@ -1,5 +1,9 @@
 # Release history
 
+## Unreleased
+
+- **Bookshelf** shows the comics in a folder on your computer: series with covers, their chapters, and which ones you have translated. Search by name, open a chapter in the Studio, or add several to **Batch** at once. New chapters are there the next time you open it. It reads folders of pictures and CBZ, ZIP and PDF files, and changes nothing in your folder.
+
 ## [v0.12.0](https://github.com/lilyzono-world/lilyzono/tree/v0.12.0) — Exports are folders, not ZIP files
 
 - **PNG and PSD exports are saved as a folder**, one file for each page, not as a ZIP. The folder is made in Downloads, and **Open folder** shows it. An earlier export with the same name is kept.

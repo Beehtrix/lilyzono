@@ -6,7 +6,7 @@
 //! never writes over a file that is there. Only pictures, PDF and CBZ files
 //! are written, and only Studio may ask.
 
-use lilyzono_engine::ALLOWED_ORIGINS;
+use crate::route::{self, Answer, Pick, failed, refuse};
 use serde_json::{Value, json};
 use std::{
     fs::{self, File, OpenOptions},
@@ -21,7 +21,7 @@ const EXTENSIONS: [&str; 4] = ["png", "psd", "pdf", "cbz"];
 /// Characters kept of a name. Windows allows 255 UTF-16 units.
 const NAME_LIMIT: usize = 120;
 
-type Reply = Result<Value, (u16, String)>;
+type Outcome = Result<Value, (u16, String)>;
 
 /// One export being written.
 struct Job {
@@ -62,8 +62,6 @@ struct State {
     /// The folder of the last finished export, for "Open folder".
     last: Option<PathBuf>,
 }
-
-type Pick = Box<dyn Fn(&Path) -> Option<PathBuf> + Send + Sync>;
 
 pub struct Saver {
     downloads: Option<PathBuf>,
@@ -130,14 +128,6 @@ fn unique<T>(
     Err(io::ErrorKind::AlreadyExists.into())
 }
 
-fn failed(error: io::Error) -> (u16, String) {
-    (500, error.to_string())
-}
-
-fn refuse<T>(why: &str) -> Result<T, (u16, String)> {
-    Err((400, why.into()))
-}
-
 impl Saver {
     pub fn new(downloads: Option<PathBuf>, pick: Pick) -> Self {
         Self {
@@ -149,7 +139,7 @@ impl Saver {
 
     /// `name`: the folder to make; without it the files go straight into the
     /// chosen place. `ask`: let the user choose that place.
-    fn start(&self, name: Option<&str>, ask: bool) -> Reply {
+    fn start(&self, name: Option<&str>, ask: bool) -> Outcome {
         let place = self.downloads.clone().filter(|dir| dir.is_dir());
         let place = if ask {
             let Some(picked) = (self.pick)(place.as_deref().unwrap_or(Path::new(""))) else {
@@ -189,7 +179,7 @@ impl Saver {
 
     /// Writes one part of `path`, "page.png" or "chapter/page.png". Parts of
     /// the same file follow one another.
-    fn write(&self, id: u32, path: &str, part: &[u8]) -> Reply {
+    fn write(&self, id: u32, path: &str, part: &[u8]) -> Outcome {
         let mut state = self.state();
         let Some(job) = state.job.as_mut().filter(|job| job.id == id) else {
             return refuse("No such export");
@@ -224,7 +214,7 @@ impl Saver {
         Ok(Value::Null)
     }
 
-    fn finish(&self, id: u32) -> Reply {
+    fn finish(&self, id: u32) -> Outcome {
         let mut state = self.state();
         let Some(job) = state.job.take_if(|job| job.id == id) else {
             return refuse("No such export");
@@ -234,14 +224,14 @@ impl Saver {
         Ok(reply)
     }
 
-    fn discard(&self, id: u32) -> Reply {
+    fn discard(&self, id: u32) -> Outcome {
         if let Some(job) = self.state().job.take_if(|job| job.id == id) {
             job.discard();
         }
         Ok(Value::Null)
     }
 
-    fn open(&self) -> Reply {
+    fn open(&self) -> Outcome {
         let last = self.state().last.clone().filter(|dir| dir.is_dir());
         let folder = last.ok_or((404, "The folder is no longer there".to_string()))?;
         show(&folder);
@@ -252,18 +242,14 @@ impl Saver {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn handle(&self, method: &str, path: &str, query: &str, body: &[u8]) -> Reply {
+    fn handle(&self, method: &str, path: &str, query: &str, body: &[u8]) -> Outcome {
         if method == "OPTIONS" {
             return Ok(Value::Null);
         }
         if method != "POST" {
             return Err((405, "POST only".into()));
         }
-        let value = |key: &str| {
-            url::form_urlencoded::parse(query.as_bytes())
-                .find(|(k, _)| k == key)
-                .map(|(_, value)| value.into_owned())
-        };
+        let value = |key: &str| route::query(query, key);
         let id = || value("job").and_then(|id| id.parse().ok()).unwrap_or(0);
         match path {
             "/start" => self.start(value("name").as_deref(), value("ask").is_some()),
@@ -298,38 +284,12 @@ fn show(folder: &Path) {
     }
 }
 
-/// The app's window as the owner of the folder dialog.
-struct Owner(isize);
-
-impl wry::raw_window_handle::HasWindowHandle for Owner {
-    fn window_handle(
-        &self,
-    ) -> Result<wry::raw_window_handle::WindowHandle<'_>, wry::raw_window_handle::HandleError> {
-        use wry::raw_window_handle::{HandleError, Win32WindowHandle, WindowHandle};
-        let window = std::num::NonZeroIsize::new(self.0).ok_or(HandleError::Unavailable)?;
-        // SAFETY: the main window lives as long as the app.
-        Ok(unsafe { WindowHandle::borrow_raw(Win32WindowHandle::new(window).into()) })
-    }
-}
-
-impl wry::raw_window_handle::HasDisplayHandle for Owner {
-    fn display_handle(
-        &self,
-    ) -> Result<wry::raw_window_handle::DisplayHandle<'_>, wry::raw_window_handle::HandleError>
-    {
-        Ok(wry::raw_window_handle::DisplayHandle::windows())
-    }
-}
-
 /// `window` is the handle of the app's main window.
 pub fn create(window: isize) -> std::sync::Arc<Saver> {
-    let pick = move |start: &Path| {
-        rfd::FileDialog::new()
-            .set_parent(&Owner(window))
-            .set_directory(start)
-            .pick_folder()
-    };
-    std::sync::Arc::new(Saver::new(dirs::download_dir(), Box::new(pick)))
+    std::sync::Arc::new(Saver::new(
+        dirs::download_dir(),
+        route::folder_dialog(window),
+    ))
 }
 
 pub fn serve(
@@ -337,40 +297,9 @@ pub fn serve(
     request: wry::http::Request<Vec<u8>>,
     responder: wry::RequestAsyncResponder,
 ) {
-    use wry::http::{Response, header};
-
     let saver = std::sync::Arc::clone(saver);
-    // Disks and dialogs take time; never block the window's thread.
-    std::thread::spawn(move || {
-        let (parts, body) = request.into_parts();
-        let studio = parts
-            .headers
-            .get(header::ORIGIN)
-            .is_some_and(|origin| ALLOWED_ORIGINS.iter().any(|allowed| origin == allowed));
-        let reply = if studio {
-            saver.handle(
-                parts.method.as_str(),
-                parts.uri.path(),
-                parts.uri.query().unwrap_or_default(),
-                &body,
-            )
-        } else {
-            Err((403, "Origin not allowed".into()))
-        };
-        let (status, body) = match reply {
-            Ok(value) => (200, value.to_string()),
-            Err((status, why)) => (status, why),
-        };
-        let response = Response::builder()
-            .status(status)
-            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, ALLOWED_ORIGINS[0])
-            .header(header::ACCESS_CONTROL_ALLOW_METHODS, "POST")
-            .header(header::ACCESS_CONTROL_ALLOW_HEADERS, "Content-Type")
-            .header("Cross-Origin-Resource-Policy", "cross-origin")
-            .header(header::CACHE_CONTROL, "no-store")
-            .body(body.into_bytes())
-            .unwrap_or_else(|_| Response::new(Vec::new()));
-        responder.respond(response);
+    route::serve(request, responder, move |method, path, query, body| {
+        saver.handle(method, path, query, body).map(Answer::Json)
     });
 }
 
@@ -386,12 +315,12 @@ mod tests {
         )
     }
 
-    fn post(saver: &Saver, target: &str, body: &[u8]) -> Reply {
+    fn post(saver: &Saver, target: &str, body: &[u8]) -> Outcome {
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
         saver.handle("POST", path, query, body)
     }
 
-    fn folder(reply: Reply) -> PathBuf {
+    fn folder(reply: Outcome) -> PathBuf {
         reply.unwrap()["folder"].as_str().unwrap().into()
     }
 

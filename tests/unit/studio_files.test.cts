@@ -155,6 +155,20 @@ test('a draft that cannot be saved is told after the run, once for these pages',
   assert.match(status(), warning, 'said again for other pages');
 });
 
+test('a chapter from the bookshelf takes the place of the open pages, in its own order, or changes nothing', async () => {
+  const { app, fields } = loadFrontend({ URL: { createObjectURL: file => `blob:${file.name}`, revokeObjectURL() {} } });
+  const accept = app.setupDropzone();
+  const pages = (...names) => names.map(name => new File(['image'], name, { type: 'image/png' }));
+  const open = () => Array.from(app.editorState.files, file => file.name);
+  await accept(pages('b.png', 'a.png'));
+  assert.deepEqual(open(), ['a.png', 'b.png']);
+  await accept(pages('2.png', '1.png', '2.png'), true);
+  assert.deepEqual(open(), ['2.png', '1.png', '2.png']);
+  await accept(pages(...Array.from({ length: 121 }, (_, index) => `${index}.png`)), true);
+  assert.deepEqual(open(), ['2.png', '1.png', '2.png']);
+  assert.match(fields.get('status-banner').textContent, /tối đa 120 trang/);
+});
+
 test('dialogue inspector supports per-bubble and whole-page retranslation with undo', async () => {
   const created = [];
   const makeNode = tag => {

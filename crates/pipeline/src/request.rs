@@ -320,6 +320,10 @@ const ALSO: &[(&str, &str)] = &[
         "studio-batch-open",
         "hàng loạt | dịch hàng loạt | xử lý hàng loạt | batch",
     ),
+    (
+        "studio-library-open",
+        "tủ truyện | kệ truyện | thư viện truyện | bookshelf | comic library",
+    ),
     ("theme-toggle", "đổi nền | đổi giao diện | theme"),
     (
         "translator:free",

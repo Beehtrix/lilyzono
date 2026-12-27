@@ -136,6 +136,7 @@ const cssBuild = await build({
       "@import './assets/studio-desk.css';",
       "@import './assets/studio-layers.css';",
       "@import './assets/studio-batch.css';",
+      "@import './assets/studio-library.css';",
       "@import './assets/studio-quality.css';",
       "@import './assets/quick-guide.css';",
       "@import './assets/app-shell.css';",

@@ -74,7 +74,7 @@ LilyDive works in Studio only and does not control other programs.
 5. **Typeset** puts the translation on the page, ready for you to adjust.
 6. **Export** a folder of PNG pages or PSD pages with separate layers, a PDF or a CBZ, or save an LZP project to go on later.
 
-Run the steps one at a time, or let **Translate page** do all of them for one page or every page. **Batch** works through several chapters.
+Run the steps one at a time, or let **Translate page** do all of them for one page or every page. **Batch** works through several chapters. **Bookshelf** shows the comics in a folder on your computer, with covers and a mark on the chapters you have translated.
 
 For adjusting by hand:
 
