@@ -1322,6 +1322,18 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    /// ONNX Runtime's environment can be made once per process, even after it was
+    /// dropped. The app has one engine; the tests that open models share it here.
+    fn share_environment(engine: &Engine) {
+        static SHARED: Mutex<Option<Environment>> = Mutex::new(None);
+        let mut shared = lock(&SHARED);
+        if let Some(made) = &*shared {
+            *lock(&engine.env) = Some(made.clone());
+        } else {
+            *shared = Some(engine.environment().unwrap());
+        }
+    }
+
     /// Needs LILYZONO_TEST_ORT, like tests/runtime.rs.
     #[test]
     fn a_model_that_failed_on_the_card_is_opened_again() {
@@ -1340,6 +1352,7 @@ mod tests {
             pinned("highres-standin.onnx"),
             pinned("lama-standin.onnx"),
         );
+        share_environment(&engine);
         // Stand-ins for the sessions of a card that was reset.
         for kind in [Kind::HighRes, Kind::Lama] {
             let mut model = engine.open(kind, Device::Cpu).unwrap();
@@ -1400,6 +1413,7 @@ mod tests {
             pinned("highres-standin.onnx"),
             pinned("lama-standin.onnx"),
         );
+        share_environment(&engine);
         let prepared = || {
             engine.prepare();
             while engine.preparing.load(Ordering::Acquire) {
