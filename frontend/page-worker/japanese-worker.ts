@@ -41,11 +41,12 @@ async function readPage(
   detector: 'highres' | 'legacy' = 'highres',
   cpuOnly = false,
 ): Promise<DetectedLayoutEntry[]> {
-  const layout = detector === 'legacy'
-    ? await comicLayout(await pageCanvas(blob), rtl, progress, reviewStartedAt, sfxMode)
+  const legacy = detector === 'legacy' ? await pageCanvas(blob) : undefined;
+  const layout = legacy
+    ? await comicLayout(legacy, rtl, progress, reviewStartedAt, sfxMode, cpuOnly)
     : (await koharuLayout(blob, rtl, progress, cpuOnly)).filter(entry => sfxMode !== 'keep' || entry.label !== 1);
   if (!recognize) return layout;
-  const image = await pageCanvas(blob);
+  const image = legacy ?? await pageCanvas(blob);
   if (sourceLang !== 'ja') {
     const texts = await recognizeCjkRegions(image, layout, sourceLang, progress, recognizeRegions);
     return layout.map((entry, i) => ({
@@ -53,7 +54,7 @@ async function readPage(
       ja: hasSourceScript(texts[i], sourceLang) ? texts[i] : '',
     }));
   }
-  const texts = await recognizeRegions(image, layout, progress);
+  const texts = await recognizeRegions(image, layout, progress, cpuOnly);
   return layout.map((entry, i) => ({
     ...entry,
     ja: JAPANESE.test(texts[i]) ? texts[i] : '',

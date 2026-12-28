@@ -131,6 +131,7 @@ export async function translateGoogleText(
   guide = '',
   maxRetries = 2,
   sourceLang: SourceLanguage = 'ja',
+  signal?: AbortSignal,
 ): Promise<string> {
   const { terms } = await readGlossary(guide);
   const replacements: Array<[string, string]> = [];
@@ -147,7 +148,8 @@ export async function translateGoogleText(
   let response: Response | undefined;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      response = await fetch(url, { signal: AbortSignal.timeout(20_000), credentials: 'omit' });
+      const limit = AbortSignal.timeout(20_000);
+      response = await fetch(url, { signal: signal ? AbortSignal.any([signal, limit]) : limit, credentials: 'omit' });
       if (response.ok) break;
       if (GOOGLE_RETRY_STATUSES.has(response.status) && attempt < maxRetries) {
         response.body?.cancel?.().catch(() => {});
@@ -157,6 +159,7 @@ export async function translateGoogleText(
       }
       throw new Error(`Google Dịch trả lỗi HTTP ${response.status}. Bấm Dịch tiếp để thử lại.`);
     } catch (error) {
+      signal?.throwIfAborted();
       if (error instanceof Error && error.message.startsWith('Google Dịch trả lỗi HTTP ')) throw error;
       if (attempt >= maxRetries) {
         // Google's refusal of too many requests has no CORS headers, so it looks like a lost connection.
@@ -178,22 +181,52 @@ export async function translateGoogleText(
   return translation;
 }
 
-/** Translates every region on its own, four at a time. A retry with the same `translations` asks only for the rest. */
+/** Longest text of one request together, before it is written as a URL. */
+const GOOGLE_TOGETHER = 600;
+
+/** Translates the lines of a page in as few requests as they fit in; null when Google does not keep them apart. */
+async function translateTogether(
+  lines: string[], target: TargetLanguage, sourceLang: SourceLanguage, signal?: AbortSignal,
+): Promise<string[] | null> {
+  const groups: string[][] = [];
+  let size = Infinity;
+  for (const line of lines) {
+    if (size + line.length > GOOGLE_TOGETHER) { groups.push([]); size = 0; }
+    groups.at(-1)!.push(line);
+    size += line.length + 1;
+  }
+  const answers = await Promise.all(groups.map(async group => {
+    const answer = await translateGoogleText(group.join('\n'), target, '', 2, sourceLang, signal);
+    const translated = answer.split('\n').map(line => line.trim());
+    return translated.length === group.length && translated.every(Boolean) ? translated : null;
+  }));
+  return answers.every(answer => answer !== null) ? answers.flat() : null;
+}
+
+/** Translates every region on its own, four at a time, or a whole page `together`. A retry with the same `translations` asks only for the rest. */
 export async function translateWithGoogle(
   regions: readonly DetectedLayoutEntry[],
-  { target, guide, sourceLang = 'ja', progress, translations = new Map(), signal }: {
+  { target, guide, sourceLang = 'ja', progress, translations = new Map(), signal, together = false }: {
     target: TargetLanguage;
     guide?: string;
     sourceLang?: SourceLanguage;
     progress: ProgressCallback;
     translations?: Map<number, string>;
     signal?: AbortSignal;
+    /** One request where possible, for a reader who waits. The project's lines keep their own requests and glossary. */
+    together?: boolean;
   },
 ): Promise<DialogueEntry[]> {
   const entries: DialogueEntry[] = new Array(regions.length);
   let nextIndex = 0;
   let finished = 0;
   if (regions.length) progress(`Google Dịch vùng 0/${regions.length}…`);
+  if (together) {
+    const asked = regions.map((region, index) => ({ index, line: region.ja.replace(/\s+/g, ' ').trim() }))
+      .filter(({ line, index }) => line && !translations.has(index));
+    const answers = asked.length > 1 ? await translateTogether(asked.map(({ line }) => line), target, sourceLang, signal) : null;
+    answers?.forEach((answer, i) => translations.set(asked[i].index, answer));
+  }
   await Promise.all(
     Array.from({ length: Math.min(4, regions.length) }, async () => {
       while (nextIndex < regions.length) {
@@ -201,7 +234,7 @@ export async function translateWithGoogle(
         const idx = nextIndex++;
         const region = regions[idx];
         const translation = translations.get(idx)
-          ?? (region.ja.trim() ? await translateGoogleText(region.ja, target, guide, 2, sourceLang) : '');
+          ?? (region.ja.trim() ? await translateGoogleText(region.ja, target, guide, 2, sourceLang, signal) : '');
         translations.set(idx, translation);
         entries[idx] = { ...region, translation };
         finished++;

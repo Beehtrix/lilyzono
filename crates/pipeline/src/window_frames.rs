@@ -6,9 +6,11 @@
 //! progress. Job ids let the interface abort the matching `AbortController`.
 
 pub mod live;
+pub mod picture;
 
-/// Time the area must stay unchanged before its frame is sent.
-pub const STABLE_MS: f64 = 240.0;
+/// Time the area must stay unchanged before its frame is sent. Reading takes longer than this
+/// after it, so a scroll that goes on is noticed before anything is sent to a translator.
+pub const STABLE_MS: f64 = 100.0;
 /// A luma-grid difference above this counts as a scroll or page turn.
 pub const CHANGE_THRESHOLD: f64 = 0.004;
 /// Smallest width and height, in window pixels, of an area worth translating.
@@ -162,6 +164,11 @@ impl WindowFrames {
         step
     }
 
+    /// Whether the area changed and its new frame was not sent yet.
+    pub fn settling(&self) -> bool {
+        self.baseline.is_some() && !self.submitted
+    }
+
     pub fn finish(&mut self, job: u32) {
         if self.active == Some(job) {
             self.active = None;
@@ -226,12 +233,15 @@ mod tests {
                 ..FrameStep::default()
             }
         );
-        assert_eq!(frames.sample(&STILL, 180.0).start, None);
-        let step = frames.sample(&STILL, 240.0);
+        assert_eq!(frames.sample(&STILL, 60.0).start, None);
+        assert!(frames.settling());
+        let step = frames.sample(&STILL, 100.0);
         assert!(!step.moved);
+        assert!(!frames.settling());
         let job = step.start.unwrap();
         frames.finish(job);
         assert_eq!(frames.sample(&STILL, 30_000.0), FrameStep::default());
+        assert!(!frames.settling());
     }
 
     #[test]

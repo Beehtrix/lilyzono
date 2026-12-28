@@ -40,6 +40,31 @@ test('every region is translated in order, and a retry asks only for the rest', 
   assert.deepEqual(asked, ['一', '三', '三']);
 });
 
+test('a page together takes one request, and its lines are asked for alone when they come back mixed', async () => {
+  let asked = [];
+  let mixed = false;
+  const translate = load(async url => {
+    const query = url.searchParams.get('q');
+    asked.push(query);
+    const lines = query.split('\n').map(line => `[${line}]`);
+    return Response.json([[[lines.join(mixed ? ' ' : '\n'), query]]]);
+  });
+  const texts = async words => Array.from(
+    await translate(regions(words), { target: 'vi', progress, together: true }), entry => entry.translation);
+  assert.deepEqual(await texts(['一', ' ', '三\n四']), ['[一]', '', '[三 四]']);
+  assert.deepEqual(asked, ['一\n三 四']);
+
+  asked = [];
+  const long = ['あ'.repeat(400), 'い'.repeat(400), 'う'];
+  assert.deepEqual(await texts(long), long.map(line => `[${line}]`));
+  assert.deepEqual(asked, [long[0], `${long[1]}\nう`]);
+
+  asked = [];
+  mixed = true;
+  assert.deepEqual(await texts(['一', '二']), ['[一]', '[二]']);
+  assert.deepEqual(asked, ['一\n二', '一', '二']);
+});
+
 test('no region is asked for after the caller cancels', async () => {
   const controller = new AbortController();
   let sent = 0;

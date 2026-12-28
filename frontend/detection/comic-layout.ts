@@ -6,6 +6,8 @@ import { tensors, uploadPixels } from '../core/imaging.js';
 import { isNonTextLineRegion } from '../cleanup/line-filter.js';
 import { spreadSlices } from './spread-split.js';
 import { editorCore } from '../core/wasm.js';
+import { engineReads, engineReadViews, stopEngineReads } from '../models/native-engine.js';
+import { modelSaved } from '../models/pinned-fetch.js';
 import { requireOffscreen2d } from '../types/dom.js';
 import { asPixelBox, type DetectedLayoutEntry, type PixelBox, type ProgressCallback } from '../types/domain.js';
 import { wasmF64 } from '../types/wasm.js';
@@ -33,6 +35,48 @@ type DetectorModel = PreTrainedModel & ((inputs: {
 let detector: DetectorModel | undefined;
 
 const edges = ([left, top, right, bottom]: DetectionBoxTuple): PixelBox => asPixelBox({ left, top, right, bottom });
+
+/** Whether the browser has downloaded its own copy before. */
+const detectorSaved = (): Promise<boolean> => detector ? Promise.resolve(true) : modelSaved(DETECTOR);
+
+/** What the detector finds in each view, in the app's engine or else here. */
+async function detectViews(
+  image: OffscreenCanvas,
+  views: readonly DetectorView[],
+  progress: ProgressCallback,
+  cpuOnly: boolean,
+): Promise<DetectionBoxTuple[][]> {
+  if (!views.length) return [];
+  if (await engineReads(detectorSaved, progress)) {
+    try {
+      const { width, height } = image;
+      const { data } = requireOffscreen2d(image).getImageData(0, 0, width, height);
+      const found = await engineReadViews(data, width, height, views, cpuOnly);
+      return found.map(rows => Array.from({ length: rows.length / 6 }, (_, i) =>
+        Array.from(rows.subarray(i * 6, i * 6 + 6)) as DetectionBoxTuple));
+    } catch (error) {
+      stopEngineReads(error);
+    }
+  }
+  if (!detector) {
+    progress('Đang tải bộ nhận diện vùng chữ…');
+    detector = (await AutoModel.from_pretrained(DETECTOR, {
+      revision: '16e8a622f91fabc6b5b65c96d32d1183f8843546',
+      model_file_name: 'detector-v4-s_int8',
+      subfolder: '',
+      device: 'wasm',
+      dtype: 'fp32',
+    })) as DetectorModel;
+    progress('Đang tìm vùng chữ…');
+  }
+  const context = requireOffscreen2d(new OffscreenCanvas(DETECTOR_SIZE, DETECTOR_SIZE), { willReadFrequently: true });
+  const found: DetectionBoxTuple[][] = [];
+  for (const [index, view] of views.entries()) {
+    if (index) progress(`Đang tìm vùng chữ ${index + 1}/${views.length}…`);
+    found.push(await detect(image, context, view));
+  }
+  return found;
+}
 
 async function detect(
   image: OffscreenCanvas,
@@ -67,36 +111,19 @@ async function findRegions(
   progress: ProgressCallback,
   reviewStartedAt?: number,
   sfxMode: 'keep' | 'remove' = 'remove',
+  cpuOnly = false,
 ): Promise<{ regions: DetectionBoxTuple[]; balloons: DetectionBoxTuple[] }> {
-  if (!detector) {
-    progress('Đang tải bộ nhận diện vùng chữ…');
-    detector = (await AutoModel.from_pretrained(DETECTOR, {
-      revision: '16e8a622f91fabc6b5b65c96d32d1183f8843546',
-      model_file_name: 'detector-v4-s_int8',
-      subfolder: '',
-      device: 'wasm',
-      dtype: 'fp32',
-    })) as DetectorModel;
-  }
   progress('Đang tìm vùng chữ…');
-  const preview = new OffscreenCanvas(DETECTOR_SIZE, DETECTOR_SIZE);
-  const context = requireOffscreen2d(preview, { willReadFrequently: true });
   const core = await editorCore();
   const { width, height } = image;
-  const primary = await detect(image, context, { left: 0, top: 0, width, height });
-  const slices = spreadSlices(width, height);
-  if (slices.length > 1) {
-    progress('Đang quét từng trang đôi…');
-    for (const slice of slices) {
-      primary.push(...wholeDetections(await detect(image, context, slice), slice, width, height));
-    }
-  }
-  const crops: DetectionBoxTuple[][] = [];
+  // The page, the halves of a spread, and closer views for small sound effects.
+  const spread = spreadSlices(width, height);
+  const slices = spread.length > 1 ? spread : [];
   const views = sfxMode === 'keep' ? [] : effectViews(width, height);
-  if (views.length) progress('Đang dò thêm SFX nhỏ…');
-  for (const view of views) {
-    crops.push(wholeDetections(await detect(image, context, view), view, width, height));
-  }
+  const [primary, ...parts] = await detectViews(image, [{ left: 0, top: 0, width, height }, ...slices, ...views], progress, cpuOnly);
+  const whole = (view: DetectorView, index: number): DetectionBoxTuple[] => wholeDetections(parts[index], view, width, height);
+  primary.push(...slices.flatMap(whole));
+  const crops = views.map((view, index) => whole(view, slices.length + index));
 
   const reviewing = Number.isFinite(reviewStartedAt);
   const all = [...primary, ...supplementalEffects(primary, crops, reviewing)];
@@ -113,11 +140,11 @@ async function findRegions(
   if (sfxMode !== 'keep' && reviewing) {
     const pending = uncertainEffects([primary, ...crops], all);
     if (pending.length) progress('Đang phóng vùng nghi có SFX để kiểm tra lại…');
-    for (const proposal of pending) {
-      const enlarged = await detect(image, context, zoomView(proposal, width, height));
-      const confirmed = confirmedZoomEffect(proposal, enlarged);
+    const enlarged = await detectViews(image, pending.map(proposal => zoomView(proposal, width, height)), progress, cpuOnly);
+    pending.forEach((proposal, index) => {
+      const confirmed = confirmedZoomEffect(proposal, enlarged[index]);
       if (confirmed) all.push(confirmed);
-    }
+    });
   }
   const ptr = core.prepare_detections(all.length);
   const input = wasmF64(core, ptr, all.length * 6);
@@ -144,8 +171,9 @@ export async function comicLayout(
   progress: ProgressCallback,
   reviewStartedAt?: number,
   sfxMode: 'keep' | 'remove' = 'remove',
+  cpuOnly = false,
 ): Promise<DetectedLayoutEntry[]> {
-  const { regions, balloons } = await findRegions(image, rtl, progress, reviewStartedAt, sfxMode);
+  const { regions, balloons } = await findRegions(image, rtl, progress, reviewStartedAt, sfxMode, cpuOnly);
   const rooms = await letteringRooms(
     regions.map(region => ({ ...edges(region), label: region[5] })),
     balloons.map(edges),

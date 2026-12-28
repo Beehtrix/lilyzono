@@ -1,5 +1,6 @@
 use lilyzono_pipeline::cleanup::patch;
 use lilyzono_pipeline::strip::{self, Strip};
+use lilyzono_pipeline::window_frames::picture;
 use std::cell::RefCell;
 
 #[derive(Default)]
@@ -34,6 +35,26 @@ pub extern "C" fn live_displacement(w: usize, h: usize) -> i32 {
         lilyzono_pipeline::window_frames::live::displacement(previous, current, w, h)
             .unwrap_or(i32::MIN)
     })
+}
+
+thread_local! {
+    static HEADER: RefCell<[u8; picture::HEADER]> = const { RefCell::new([0; picture::HEADER]) };
+}
+
+/// The bytes before the pixels of an uncompressed picture file, null when it would be too large.
+#[unsafe(no_mangle)]
+pub extern "C" fn picture_header(w: u32, h: u32) -> *const u8 {
+    picture::header(w, h).map_or(std::ptr::null(), |header| {
+        HEADER.with_borrow_mut(|kept| {
+            *kept = header;
+            kept.as_ptr()
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn picture_header_length() -> usize {
+    picture::HEADER
 }
 
 #[unsafe(no_mangle)]

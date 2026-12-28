@@ -29,6 +29,16 @@ export interface EngineStatus {
   layout?: boolean;
   /** The app came with the speech models, for the /speech routes. */
   speech?: boolean;
+  /** The /read routes: finding and reading the text of a page. Absent before app 0.13. */
+  reader?: EngineReader;
+}
+
+interface EngineReader {
+  phase: 'idle' | 'downloading' | 'loading' | 'ready' | 'failed';
+  provider?: string;
+  received?: number;
+  total?: number;
+  error?: string | null;
 }
 
 /**
@@ -160,6 +170,66 @@ export async function engineReady(model: 'highres' | 'lama', progress?: Progress
     progress?.(state.phase === 'downloading' ? downloadMessage(state.received ?? 0, state.total ?? 0) : PREPARING_MODEL);
     await new Promise(resolve => setTimeout(resolve, RECHECK_MS));
   }
+}
+
+let reads: Promise<boolean> | undefined;
+let readsUntil = 0;
+let readsBroken = false;
+
+/**
+ * True when the app finds and reads text. While it is still getting ready, the browser does it if `saved` says
+ * that it has its own copy of the models; otherwise this waits, so that they are not downloaded twice.
+ */
+export function engineReads(saved: () => Promise<boolean>, progress?: ProgressCallback): Promise<boolean> {
+  if (!engineRequested() || broken || readsBroken) return Promise.resolve(false);
+  if (reads && performance.now() < readsUntil) return reads;
+  readsUntil = Infinity;
+  reads = (async () => {
+    let last = '', since = performance.now();
+    for (;;) {
+      const reader = (await readStatus('?prepare=0'))?.reader;
+      if (reader?.phase === 'ready') return true;
+      if (!reader || reader.phase === 'failed') { readsUntil = performance.now() + FAILED_MS; return false; }
+      if (reader.phase === 'idle') await post('/read/open', '');
+      if (await saved()) { readsUntil = performance.now() + RECHECK_MS; return false; }
+      const current = JSON.stringify(reader);
+      if (current !== last) { last = current; since = performance.now(); }
+      else if (performance.now() - since > STUCK_MS) { readsUntil = performance.now() + FAILED_MS; return false; }
+      progress?.(reader.phase === 'downloading' ? downloadMessage(reader.received ?? 0, reader.total ?? 0) : PREPARING_MODEL);
+      await new Promise(resolve => setTimeout(resolve, RECHECK_MS));
+    }
+  })().catch(error => { stopEngineReads(error); return false; });
+  return reads;
+}
+
+/** The browser reads from now on. The rest of the engine goes on. */
+export function stopEngineReads(reason: unknown): void {
+  readsBroken = true;
+  console.warn('Lilyzono engine, reading:', reason);
+}
+
+/** What the detector finds in each view of an RGBA page: 300 rows of left, top, right, bottom, score and label. */
+export async function engineReadViews(
+  rgba: Uint8ClampedArray<ArrayBuffer>, width: number, height: number,
+  views: ReadonlyArray<{ left: number; top: number; width: number; height: number }>, cpu: boolean,
+): Promise<Float64Array[]> {
+  const list = views.map(view => [view.left, view.top, view.width, view.height].join()).join(';');
+  const response = await post(`/read/views?width=${width}&height=${height}&views=${list}&device=${cpu ? 'cpu' : 'gpu'}`, rgba);
+  const values = new Float64Array(await response.arrayBuffer());
+  const size = 300 * 6;
+  if (values.length !== views.length * size) throw new Error('Engine detections have the wrong size');
+  return views.map((_, index) => values.subarray(index * size, (index + 1) * size));
+}
+
+/** The Japanese text in each RGBA crop. */
+export async function engineReadCrops(
+  crops: ReadonlyArray<{ data: Uint8ClampedArray<ArrayBuffer>; width: number; height: number }>, cpu: boolean,
+): Promise<string[]> {
+  const sizes = crops.map(({ width, height }) => `${width},${height}`).join(';');
+  const response = await post(`/read/crops?sizes=${sizes}&device=${cpu ? 'cpu' : 'gpu'}`, new Blob(crops.map(crop => crop.data)));
+  const read = await response.json() as Array<{ text: string }>;
+  if (read.length !== crops.length) throw new Error('Engine texts do not match the crops');
+  return read.map(({ text }) => text);
 }
 
 /** True when the engine can return a page's finished HighRes layout. */

@@ -37,7 +37,8 @@ import {
   type OcrPixels,
 } from './ocr-crops.js';
 import { whiteCanvas } from './ocr-image.js';
-import { pinnedFetch } from '../models/pinned-fetch.js';
+import { engineReadCrops, engineReads, stopEngineReads } from '../models/native-engine.js';
+import { modelSaved, pinnedFetch } from '../models/pinned-fetch.js';
 
 const OCR = 'kimchireader/manga-ocr-onnx-q8';
 const OCR_REVISION = '8e15f1319f1ed70b9560a39f42340dd19ee49f92';
@@ -55,6 +56,9 @@ interface OcrPipeline {
 }
 
 let ocr: OcrPipeline | undefined;
+
+/** Whether the browser has downloaded its own copy before. */
+const ocrSaved = (): Promise<boolean> => ocr ? Promise.resolve(true) : modelSaved(OCR);
 
 async function loadOCR(): Promise<OcrPipeline> {
   env.fetch = pinnedFetch(OCR, OCR_REVISION, env.cacheKey);
@@ -196,51 +200,64 @@ export async function readMaskedCleanupRegion(
   return recognizeCrop(rawImage(crop), true);
 }
 
-function isolatedSoundEffect(image: OffscreenCanvas, source: NormalizedBox): RawImage | null {
+function isolatedSoundEffect(image: OffscreenCanvas, source: NormalizedBox): OcrPixels | null {
   const box = pixelBox(source, image.width, image.height, 4);
   if (!effectFitsOcr(box.right - box.left, box.bottom - box.top)) return null;
   const { pixels, bounds } = sampleAround(requireOffscreen2d(image), box);
-  const square = effectOnSquare(pixels, bounds);
-  return square && rawImage(square);
+  return effectOnSquare(pixels, bounds);
 }
 
 export async function recognizeRegions(
   image: OffscreenCanvas,
   regions: ReadonlyArray<DetectedLayoutEntry>,
   progress: ProgressCallback,
+  cpuOnly = false,
 ): Promise<string[]> {
   if (!regions.length) return [];
-  if (!ocr) {
-    progress('Đang tải MangaOCR dự phòng…');
-    ocr = await loadOCR();
-  }
   await editorCore();
   const crop = new OffscreenCanvas(1, 1);
-  const texts: string[] = [];
-  for (const [index, { source, kind }] of regions.entries()) {
-    progress(`Đang đọc vùng chữ ${index + 1}/${regions.length}…`);
-    if (kind === 'free_text') {
-      const isolated = isolatedSoundEffect(image, source);
-      if (isolated) {
-        const text = await recognizeCrop(isolated);
-        if (JAPANESE.test(text)) {
-          texts.push(text);
-          continue;
-        }
-      }
-    }
+  const isolated = ({ source, kind }: DetectedLayoutEntry): OcrPixels | null =>
+    kind === 'free_text' ? isolatedSoundEffect(image, source) : null;
+  const plain = ({ source }: DetectedLayoutEntry): OcrPixels | null => {
     const { left, top, right, bottom } = pixelBox(source, image.width, image.height);
     const w = right - left;
     const h = bottom - top;
     const padding = plainOcrPadding(w, h);
-    if (!padding) {
-      texts.push('');
-      continue;
-    }
-    const pixels = rawImage(drawCrop(crop, image, {
+    return padding ? drawCrop(crop, image, {
       left, top, sourceWidth: w, sourceHeight: h, width: w, height: h, padX: padding, padY: padding,
-    }));
-    texts.push(await recognizeCrop(pixels));
+    }) : null;
+  };
+  if (await engineReads(ocrSaved, progress)) {
+    // All at once: a second round for the effects that say nothing on their own would cost more than their crops.
+    const found = regions.map(region => [isolated(region), plain(region)]);
+    const crops = found.flat().filter(pixels => pixels !== null);
+    try {
+      progress(`Đang đọc ${regions.length} vùng chữ…`);
+      const texts = crops.length ? await engineReadCrops(crops, cpuOnly) : [];
+      let next = 0;
+      return found.map(([effect, whole]) => {
+        const alone = effect ? texts[next++] : '';
+        const text = whole ? texts[next++] : '';
+        return JAPANESE.test(alone) ? alone : text;
+      });
+    } catch (error) {
+      stopEngineReads(error);
+    }
+  }
+  if (!ocr) {
+    progress('Đang tải MangaOCR dự phòng…');
+    ocr = await loadOCR();
+  }
+  const texts: string[] = [];
+  for (const [index, region] of regions.entries()) {
+    progress(`Đang đọc vùng chữ ${index + 1}/${regions.length}…`);
+    const effect = isolated(region);
+    let text = effect ? await recognizeCrop(rawImage(effect)) : '';
+    if (!JAPANESE.test(text)) {
+      const whole = plain(region);
+      text = whole ? await recognizeCrop(rawImage(whole)) : '';
+    }
+    texts.push(text);
   }
   return texts;
 }

@@ -7,11 +7,13 @@ publish = false
 description = "Native ONNX Runtime engine for the Lilyzono Windows app: layout detection and LaMa cleanup"
 
 [dependencies]
-ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-24", "directml", "cuda", "openvino"] }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-24", "directml", "cuda", "openvino", "half"] }
 serde_json = "1"
 # Shared with Studio's WASM core so both paths feed the model identical input.
 lilyzono-pipeline = { path = "../pipeline" }
 flate2 = "1"
+# 16-bit floats for the graphics card.
+half = "2"
 rustfft = { version = "6.4", default-features = false, features = ["avx", "sse"] }
 hex = "0.4"
 sha2 = "0.11"

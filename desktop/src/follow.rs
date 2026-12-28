@@ -42,6 +42,8 @@ pub const ORIGIN: &str = "https://lilyzono-windows.localhost";
 
 /// Pause between two pictures of the followed window.
 const PERIOD: Duration = Duration::from_millis(100);
+/// The same while the area has changed and is about to be read.
+const SETTLING: Duration = Duration::from_millis(30);
 /// How long a request for the next step stays open without one.
 const WAIT: Duration = Duration::from_secs(20);
 /// Failures in a row before the window counts as gone.
@@ -385,7 +387,8 @@ impl Follower {
         let clock = Instant::now();
         let mut failures = 0;
         while failures < RETRIES {
-            thread::sleep(PERIOD);
+            let settling = failures == 0 && self.lock().frames.settling();
+            thread::sleep(if settling { SETTLING } else { PERIOD });
             if self.lock().session != session {
                 return;
             }

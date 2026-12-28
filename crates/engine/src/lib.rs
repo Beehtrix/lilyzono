@@ -25,6 +25,12 @@
 //!   `"layout": true`; Studio uses the two calls above with older apps.
 //! - `POST /lama?width=W&height=H&device=gpu|cpu` takes RGB (3xHxW) followed
 //!   by the mask (HxW) as f32 and returns the 3xHxW output.
+//! - `POST /read/views?width=W&height=H&views=L,T,W,H;...&device=gpu|cpu` takes the
+//!   page's RGBA bytes and returns the 300 surest detections in each view as f64: left,
+//!   top, right and bottom on the page, score and label. `POST
+//!   /read/crops?sizes=W,H;...&device=gpu|cpu` takes RGBA crops one after another and
+//!   returns `[{"text": ..., "confidence": ...}]`. `/status` tells under `"reader"` how
+//!   far they are and what runs them; `POST /read/open` prepares them without HighRes.
 //! - `POST /speech/listen?language=vi` (or `en`) takes mono 16 kHz f32 samples and
 //!   returns `{"text": ...}`, null when nobody spoke or when a newer recording came
 //!   before it was done. The language is the likelier one; both are understood.
@@ -39,10 +45,12 @@ mod highres_ov;
 pub mod lama_dml;
 mod lama_shape;
 mod onnx_edit;
+pub mod onnx_float;
 pub mod packs;
+pub mod reader;
 mod speech;
 
-use lilyzono_pipeline::{highres, highres::layout, image};
+use lilyzono_pipeline::{detections::View, highres, highres::layout, image};
 use ort::{
     environment::Environment,
     ep,
@@ -180,6 +188,7 @@ pub struct Engine {
     /// 3 seconds for /status.
     loaded: [Mutex<Option<&'static str>>; 2],
     speech: speech::Speech,
+    reader: reader::Reader,
 }
 
 /// Studio asks for the state often; what failed is not repeated each time.
@@ -314,6 +323,7 @@ impl Engine {
             loaded: Default::default(),
             // The app ships these models next to its own ONNX Runtime.
             speech: speech::Speech::new(runtime.with_file_name("speech")),
+            reader: reader::Reader::default(),
             runtime,
             models_dir,
             pins,
@@ -526,6 +536,7 @@ impl Engine {
                 Err(error) => Phase::Failed(error),
             });
             engine.preparing.store(false, Ordering::Release);
+            engine.prepare_reader();
         });
     }
 
@@ -698,11 +709,19 @@ impl Engine {
                 models.highres[Device::Gpu.index()] = None;
                 models.lama[Device::Gpu.index()] = None;
                 drop(models);
+                self.close_card_reader();
                 let mut models = self.opened(kind, device)?;
                 run(models.slot(kind, device).as_mut().expect("opened above"))
             }
             result => result,
         }
+    }
+
+    /// Lets go of what HighRes and LaMa have open on a card.
+    fn close_card_models(&self) {
+        let mut models = lock(&self.models);
+        models.highres[Device::Gpu.index()] = None;
+        models.lama[Device::Gpu.index()] = None;
     }
 
     pub fn status(&self) -> Value {
@@ -735,7 +754,79 @@ impl Engine {
             "layout": true,
             // The same for the /speech routes.
             "speech": self.speech.there(),
+            // Of the /read routes; older apps answer no such field.
+            "reader": self.reader.status(),
         })
+    }
+
+    fn handle_read(
+        &self,
+        request: &Request,
+    ) -> Result<(Vec<u8>, &'static str, &'static str), String> {
+        let device = Device::parse(&request.query);
+        // Lists of numbers: `1,2;3,4`.
+        let rows = |key: &str| -> Option<Vec<Vec<f64>>> {
+            let list = param(&request.query, key)?;
+            let row = |row: &str| row.split(',').map(|v| v.parse().ok()).collect();
+            list.split(';').map(row).collect()
+        };
+        if request.path == "/read/views" {
+            let (Some(width), Some(height)) = (
+                size(&request.query, "width"),
+                size(&request.query, "height"),
+            ) else {
+                return Err("Expected ?width= and ?height=".into());
+            };
+            let view = |row: Vec<f64>| match row[..] {
+                [left, top, width, height] => Some(View {
+                    left,
+                    top,
+                    width,
+                    height,
+                }),
+                _ => None,
+            };
+            let views: Option<Vec<View>> =
+                rows("views").and_then(|rows| rows.into_iter().map(view).collect());
+            let views = views.ok_or("Expected ?views=left,top,width,height;...")?;
+            let (found, provider) =
+                self.read_views(&request.body, width, height, &views, device)?;
+            let body = found
+                .iter()
+                .flatten()
+                .flat_map(|d| [d.left, d.top, d.right, d.bottom, d.score, d.label])
+                .flat_map(f64::to_le_bytes)
+                .collect();
+            return Ok((body, "application/octet-stream", provider));
+        }
+        let mut rest = &request.body[..];
+        let mut crops = Vec::new();
+        for row in rows("sizes").ok_or("Expected ?sizes=width,height;...")? {
+            let [width, height] = row[..] else {
+                return Err("Expected ?sizes=width,height;...".into());
+            };
+            let (width, height) = (width as usize, height as usize);
+            let bytes = width.saturating_mul(height).saturating_mul(4);
+            let (rgba, after) = rest
+                .split_at_checked(bytes)
+                .ok_or("The crops are shorter than their sizes")?;
+            rest = after;
+            crops.push(reader::Crop {
+                width,
+                height,
+                rgba,
+            });
+        }
+        let (read, provider) = self.read_crops(&crops, device)?;
+        let read: Vec<Value> = read
+            .into_iter()
+            .map(|read| json!({"text": read.text, "confidence": read.confidence}))
+            .collect();
+        Ok((
+            json!(read).to_string().into_bytes(),
+            "application/json",
+            provider,
+        ))
     }
 
     fn handle_speech(&self, request: &Request) -> Result<(Vec<u8>, &'static str), String> {
@@ -1061,6 +1152,16 @@ impl Engine {
                             }),
                         _ => Err("Expected ?width= and ?height=".into()),
                     }
+                }
+                ("POST", "/read/open") => {
+                    self.prepare_reader();
+                    Ok((b"{}".to_vec(), "application/json"))
+                }
+                ("POST", "/read/views" | "/read/crops") => {
+                    self.handle_read(&request).map(|(body, kind, provider)| {
+                        headers.push(("X-Engine-Provider", provider.to_string()));
+                        (body, kind)
+                    })
                 }
                 (_, path) if path == "/speech" || path.starts_with("/speech/") => {
                     self.handle_speech(&request)

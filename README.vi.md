@@ -133,7 +133,7 @@ Cần Windows 10 hoặc 11 bản 64-bit.
 3. **Mở** `Lilyzono.exe` trong thư mục vừa giải nén. Các tệp trong thư mục phải ở cùng nhau; muốn mở nhanh thì tạo lối tắt, đừng chuyển riêng `Lilyzono.exe`.
 4. Bản phát hành chưa ký số nên lần đầu Windows có thể hiện khung **"Windows protected your PC"** (**"Windows đã bảo vệ PC của bạn"**). Bấm **More info** (**Thêm thông tin**), rồi **Run anyway** (**Vẫn chạy**). Muốn chắc tệp không bị sửa, đối chiếu mã SHA-256 ở [trang phát hành](https://github.com/lilyzono-world/lilyzono/releases/latest) trước khi mở.
 
-Lần đầu mở, app hiện **Hướng dẫn** với một trang tập. Lần đầu quét thoại cần mạng để tải model; model tìm chữ và xóa chữ khoảng 380 MB, model đọc chữ nhỏ hơn và tải thêm sau đó.
+Lần đầu mở, app hiện **Hướng dẫn** với một trang tập. Lần đầu quét thoại cần mạng để tải model; model tìm chữ và xóa chữ khoảng 380 MB, model đọc tiếng Nhật khoảng 130 MB; tiếng Hàn và tiếng Trung cần thêm model nhỏ hơn.
 
 **App không mở được?**
 

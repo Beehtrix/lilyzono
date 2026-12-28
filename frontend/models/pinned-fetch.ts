@@ -1,4 +1,12 @@
+import { env } from '@huggingface/transformers';
 import { fetchModel } from './model-fetch.js';
+
+/** Whether transformers.js has kept a model's weights from an earlier download. */
+export async function modelSaved(model: string): Promise<boolean> {
+  const cache = await globalThis.caches?.open(env.cacheKey).catch(() => undefined);
+  const saved = await cache?.keys().catch(() => undefined);
+  return saved?.some(({ url }) => url.includes(`/${model}/`) && url.endsWith('.onnx')) ?? false;
+}
 
 /**
  * Fetch for transformers.js that keeps a model on its pinned revision.

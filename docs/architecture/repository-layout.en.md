@@ -20,7 +20,7 @@
 | [crates/wasm-editor](../../crates/wasm-editor/) | The WebAssembly core of Studio (`koharu-page.wasm`): wraps `crates/pipeline`, `crates/translation-core`, `crates/psd` and `crates/script-core` for the browser |
 | [crates/translation-core](../../crates/translation-core/) | Translation rules: prompts and answer checks for API, Vision and JVR, characters and forms of address, past lines of a series. The browser calls it through `crates/wasm-editor` |
 | [crates/js-text](../../crates/js-text/) | The JavaScript rules for strings and numbers that code moved to Rust has to keep |
-| [crates/engine](../../crates/engine/) | The engine of the Windows app: runs HighRes and LaMa with ONNX Runtime (CUDA, DirectML or CPU) for Studio at `https://lilyzono-engine.localhost` |
+| [crates/engine](../../crates/engine/) | The engine of the Windows app: runs HighRes, LaMa, the light comic detector and MangaOCR with ONNX Runtime (CUDA, DirectML or CPU) for Studio at `https://lilyzono-engine.localhost` |
 | [crates/xtask](../../crates/xtask/) | Commands for developers: the size limit of the WASM file (`wasm-budget`), Rust and TypeScript line counts (`lang-report`) and the Studio package for the Windows app (`studio-pack`) |
 | [site](../../site/) | Static source files of Studio (CSS, icons, fonts, licenses, `_headers`) |
 | `dist/` | Build output, not committed: `dist/site` (what `studio.pack` is made from), `dist/app-fonts` |

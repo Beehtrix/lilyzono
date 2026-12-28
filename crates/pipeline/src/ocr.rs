@@ -2,14 +2,16 @@
 //!
 //! These were in `frontend/ocr/manga-ocr.ts` and keep its f64
 //! arithmetic, JavaScript rounding and `Uint8ClampedArray` conversion, so the
-//! model sees the same pixels as before. The tokenizer and the confidence stay
-//! in TypeScript: the confidence uses `Math.exp` and `Math.log`, whose last
-//! digits differ between browsers.
+//! model sees the same pixels as before. Where the browser runs MangaOCR, the
+//! tokenizer and the confidence stay in TypeScript: the confidence uses
+//! `Math.exp` and `Math.log`, whose last digits differ between browsers. The
+//! app's engine runs it with [`manga`].
 //!
 //! Pixels are RGBA. Korean and Chinese are read with another model, see
 //! [`lines`], and lettering on art with a third, see [`scene`].
 
 pub mod lines;
+pub mod manga;
 pub mod native;
 pub mod scene;
 

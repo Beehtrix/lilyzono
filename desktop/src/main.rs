@@ -457,7 +457,14 @@ mod desktop {
         let shelf = library::create(&home, window.hwnd());
         let follower = Follower::new({
             let proxy = proxy.clone();
+            let reader = Arc::clone(&native);
             move |news| {
+                match news {
+                    follow::News::Call(_) => reader.prepare_reader(),
+                    // The page has changed and will be read as soon as it is still.
+                    follow::News::Overlay(overlay::Change::Hide) => reader.wake_reader(),
+                    _ => {}
+                }
                 let _ = proxy.send_event(UserEvent::Follow(news));
             }
         });

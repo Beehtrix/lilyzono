@@ -23,13 +23,12 @@ const settings = {
   cleanupStrategy: 'medium', keepScreentone: true, sfxMode: 'keep',
 };
 const text = (ja, fields = {}) => ({ ja, source: { x: 10, y: 20, width: 30, height: 40 }, kind: 'dialogue', ...fields });
-const image = new Blob(['capture'], { type: 'image/webp' });
+const image = new Blob(['capture'], { type: 'image/bmp' });
 const frame = { width: 800, height: 600 };
 const rendered = { lettered: true };
 
 function load(overrides = {}) {
   const calls = [];
-  const formats = [];
   const preview = {
     width: 800, height: 600,
     getContext: () => ({ getImageData: (...area) => { calls.push(['read', ...area]); return rendered; } }),
@@ -72,6 +71,9 @@ function load(overrides = {}) {
         calls.push(['shift', ...args]);
         return overrides.shift?.(...args) ?? null;
       },
+      async frameFile({ width, height }, _top = 0, rows = height) {
+        return overrides.file?.(width, rows) ?? image;
+      },
       async fastPaper(...args) {
         calls.push(['fast', ...args]);
         return overlay;
@@ -101,30 +103,16 @@ function load(overrides = {}) {
           getImageData: (...args) => overrides.get?.(...args),
         };
       }
-      async convertToBlob({ type }) { formats.push(type); return (overrides.encode ?? (() => image))(type, this); }
     },
   });
   const controller = new AbortController();
   return {
-    ...api, calls, formats, preview, overlay, controller,
+    ...api, calls, preview, overlay, controller,
     translate(report = (...step) => calls.push(['status', ...step]), chosen = settings) {
       return api.translateWindowFrame(frame, chosen, controller.signal, report);
     },
   };
 }
-
-test('encoding prefers WebP and falls back to JPEG when the encoder returns PNG', async () => {
-  const jpeg = new Blob(['jpeg'], { type: 'image/jpeg' });
-  const png = new Blob(['png'], { type: 'image/png' });
-  const fallback = load({ encode: type => type === 'image/webp' ? png : jpeg });
-  await fallback.translate();
-  assert.deepEqual(fallback.formats, ['image/webp', 'image/jpeg']);
-  assert.equal(fallback.calls[0][1], jpeg);
-
-  const none = load({ encode: () => png });
-  await assert.rejects(none.translate(), /window\.error/);
-  assert.deepEqual(none.calls, []);
-});
 
 test('window translation shares Studio settings, but has no pages for a ready-made script', () => {
   assert.equal(load().windowTranslator(), settings);
@@ -238,7 +226,7 @@ function liveHarness(overrides = {}) {
   const ui = load({
     readLayout: () => [line('안녕')],
     api: reply,
-    encode: (type, { width, height }) => ({ type, width, height }),
+    file: (width, height) => ({ type: 'image/bmp', width, height }),
     preview: ({ image }) => ({
       width: image.width, height: image.height,
       getContext: () => ({ getImageData: () => picture(99, image.height) }),

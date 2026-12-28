@@ -133,7 +133,7 @@ Il vous faut Windows 10 ou 11 en 64 bits.
 3. **Ouvrez** `Lilyzono.exe` dans le dossier extrait. Les fichiers du dossier doivent rester ensemble ; pour y accéder plus vite, créez un raccourci au lieu de déplacer `Lilyzono.exe`.
 4. Les versions ne sont pas signées, donc Windows peut afficher **« Windows protected your PC »** (**« Windows a protégé votre ordinateur »**) la première fois. Cliquez sur **More info** (**Informations complémentaires**), puis sur **Run anyway** (**Exécuter quand même**). Pour être sûr que le fichier n'a pas été modifié, comparez son SHA-256 avec celui de la [page de la version](https://github.com/lilyzono-world/lilyzono/releases/latest) avant de l'ouvrir.
 
-Au premier démarrage, l'application ouvre son **Quick guide** avec une page d'entraînement. La première détection de texte demande une connexion pour télécharger les modèles ; ceux qui trouvent et retirent le texte font environ 380 Mo, et ceux qui le lisent, plus petits, s'y ajoutent.
+Au premier démarrage, l'application ouvre son **Quick guide** avec une page d'entraînement. La première détection de texte demande une connexion pour télécharger les modèles ; ceux qui trouvent et retirent le texte font environ 380 Mo, et ceux qui lisent le japonais environ 130 Mo ; le coréen et le chinois en demandent de plus petits en plus.
 
 **L'application ne s'ouvre pas ?**
 

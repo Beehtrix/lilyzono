@@ -1,4 +1,3 @@
-import { pictureBlob } from '../core/picture-blob.js';
 import { readStudioTranslationSettings, type StudioTranslationSettings } from '../editor/process.js';
 import { t } from '../i18n.js';
 import { cleanJapanesePage, readJapaneseLayout } from '../page-worker/japanese-page.js';
@@ -7,7 +6,7 @@ import type { DetectedLayoutEntry, DialogueEntry, ProgressCallback } from '../ty
 import { LIGHT_CLEANUP } from '../cleanup/cleanup-version.js';
 import { applyGaiBang } from '../lettering/gai-bang.js';
 import { renderPage } from '../lettering/lettering.js';
-import { fastPaper } from './live-pixels.js';
+import { fastPaper, frameFile } from './live-pixels.js';
 import { liveFrame, type CompanionRequest, type LiveJob, type LiveOptions } from './live-session.js';
 import { composeFrame, freshStrip, joinStrip, type Join, type LiveResult } from './live-strip.js';
 import { translateWithGoogle } from '../translation/providers.js';
@@ -15,18 +14,6 @@ import { translateWithGoogle } from '../translation/providers.js';
 export { resetLiveSession } from './live-session.js';
 
 export type FrameStep = 'reading' | 'translating';
-
-/** The frame as WebP, or JPEG where WebP cannot be encoded. */
-async function encodeFrame(frame: ImageData, top = 0, height = frame.height): Promise<Blob> {
-  const canvas = new OffscreenCanvas(frame.width, height);
-  canvas.getContext('2d')!.putImageData(frame, 0, -top);
-  for (const type of ['image/webp', 'image/jpeg']) {
-    const blob = await pictureBlob(canvas, type, 0.92);
-    // Browsers can silently return PNG when WebP encoding is unavailable.
-    if (blob.type === type) return blob;
-  }
-  throw new Error(t('window.error', 'Không xử lý được vùng này. Thử lại hoặc đổi cách dịch trong Studio.'));
-}
 
 /** The translator and languages chosen in Studio settings. */
 export function windowTranslator(): StudioTranslationSettings {
@@ -57,7 +44,7 @@ async function translateText(
     signal.throwIfAborted();
     return (await translateWithApiKey(source, { ...options, config: apiKeyConfig, ...(companion ? { companion } : {}) })).entries;
   }
-  return translateWithGoogle(source, { target, sourceLang, progress, signal });
+  return translateWithGoogle(source, { target, sourceLang, progress, signal, together: true });
 }
 
 /** A transient preview. Live memory belongs to this window, never the Studio chapter. */
@@ -81,7 +68,7 @@ async function processFrame(
   const progress = (note: string): void => { if (!signal.aborted) report(step, note); };
   const { sourceLang, sfxMode, cleanupStrategy, keepScreentone, target } = settings;
   const read = async (top?: number, height?: number) => {
-    const image = await encodeFrame(frame, top, height);
+    const image = await frameFile(frame, top, height);
     signal.throwIfAborted();
     // The legacy detector keeps captured windows out of the HighRes page mask cache.
     const layout = await readJapaneseLayout(

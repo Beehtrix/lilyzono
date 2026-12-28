@@ -1,8 +1,8 @@
-import { pictureBlob } from '../core/picture-blob.js';
 import type { DialogueEntry } from '../types/domain.js';
 import { wasmU8 } from '../types/wasm.js';
 import { editorCore } from '../core/wasm.js';
 import { pixelBox } from '../core/geometry.js';
+import { t } from '../i18n.js';
 
 // Both uploads and the operation must be synchronous: the tile is shared.
 export async function shiftedFrame(previous: ImageData, current: ImageData): Promise<number | null> {
@@ -13,6 +13,17 @@ export async function shiftedFrame(previous: ImageData, current: ImageData): Pro
   wasmU8(core, core.prepare_image_mask(width * height), current.data.length).set(current.data);
   const offset = core.live_displacement(width, height);
   return offset === -2147483648 ? null : offset;
+}
+
+/** Rows of a frame as a picture file that is neither compressed nor changed. */
+export async function frameFile({ data, width, height }: ImageData, top = 0, rows = height): Promise<Blob> {
+  const core = await editorCore();
+  const header = core.picture_header(width, rows);
+  if (!header) throw new Error(t('window.error', 'Không xử lý được vùng này. Thử lại hoặc đổi cách dịch trong Studio.'));
+  return new Blob([
+    wasmU8(core, header, core.picture_header_length()).slice(),
+    data.subarray(top * width * 4, (top + rows) * width * 4) as Uint8ClampedArray<ArrayBuffer>,
+  ], { type: 'image/bmp' });
 }
 
 /** A temporary transparent layer, never written back to a project. */
@@ -33,7 +44,6 @@ export async function fastPaper(image: Blob, entries: DialogueEntry[]): Promise<
       core.live_paper(width, height, left, top, right, bottom);
     }
     pixels.data.set(wasmU8(core, mask, pixels.data.length));
-    ctx.putImageData(pixels, 0, 0);
-    return await pictureBlob(canvas);
+    return await frameFile(pixels);
   } finally { bitmap.close(); }
 }

@@ -147,6 +147,94 @@ pub struct View {
     pub height: f64,
 }
 
+/// Side of the picture the detector takes.
+pub const INPUT_SIDE: usize = 640;
+/// Boxes the detector gives for a view.
+pub const FOUND: usize = 300;
+const LABELS: usize = 3;
+
+/// Part of a picture of `size` drawn on a square as a canvas does: each pixel mixes the four
+/// around its place, and none from outside the part. `at` gives a value by its index in the
+/// picture; `put` takes the results row by row.
+pub(crate) fn stretch(
+    (width, height): (usize, usize),
+    (left, top, part_width, part_height): (f64, f64, f64, f64),
+    side: usize,
+    at: impl Fn(usize) -> f64,
+    mut put: impl FnMut(f64),
+) {
+    let taps = |start: f64, length: f64, size: usize| -> Vec<(usize, usize, f64)> {
+        let first = (start.floor().max(0.0) as usize).min(size - 1);
+        let last = ((start + length).ceil() as usize).clamp(first + 1, size) - 1;
+        (0..side)
+            .map(|i| {
+                let place = start + (i as f64 + 0.5) * length / side as f64 - 0.5;
+                let low = place.floor();
+                let near = |v: f64| (v.max(0.0) as usize).clamp(first, last);
+                (near(low), near(low + 1.0), place - low)
+            })
+            .collect()
+    };
+    let columns = taps(left, part_width, width);
+    for (above, below, down) in taps(top, part_height, height) {
+        for &(before, after, right) in &columns {
+            let row =
+                |y: usize| at(y * width + before) * (1.0 - right) + at(y * width + after) * right;
+            put(row(above) * (1.0 - down) + row(below) * down);
+        }
+    }
+}
+
+/// A view of an RGBA page as the detector takes it: red, green and blue planes from 0 to 1.
+/// None when the view is not inside the page.
+pub fn input(rgba: &[u8], width: usize, height: usize, view: &View) -> Option<Vec<f32>> {
+    let inside = |start: f64, length: f64, size: usize| {
+        start >= 0.0 && length >= 1.0 && start + length <= size as f64
+    };
+    if rgba.len() != width.checked_mul(height)?.checked_mul(4)?
+        || !inside(view.left, view.width, width)
+        || !inside(view.top, view.height, height)
+    {
+        return None;
+    }
+    let mut out = Vec::with_capacity(3 * INPUT_SIDE * INPUT_SIDE);
+    for channel in 0..3 {
+        stretch(
+            (width, height),
+            (view.left, view.top, view.width, view.height),
+            INPUT_SIDE,
+            |at| f64::from(rgba[at * 4 + channel]),
+            |value| out.push((value.round() / 255.0) as f32),
+        );
+    }
+    Some(out)
+}
+
+/// The best boxes of a view, surest first, on the page. `scores` holds a score for each label of
+/// each box and `boxes` its edges as fractions of the view: the last steps of the detector's own
+/// graph, done here because no graphics card needs to.
+pub fn found(scores: &[f32], boxes: &[f32], view: &View) -> Vec<Detection> {
+    let mut order: Vec<usize> = (0..scores.len().min(boxes.len() / 4 * LABELS)).collect();
+    order.sort_by(|&a, &b| scores[b].total_cmp(&scores[a]));
+    order.truncate(FOUND);
+    order
+        .into_iter()
+        .map(|at| {
+            let edges = &boxes[at / LABELS * 4..][..4];
+            let place =
+                |i: usize, start: f64, length: f64| start + f64::from(edges[i] * length as f32);
+            Detection {
+                left: place(0, view.left, view.width),
+                top: place(1, view.top, view.height),
+                right: place(2, view.left, view.width),
+                bottom: place(3, view.top, view.height),
+                score: f64::from(scores[at]),
+                label: (at % LABELS) as f64,
+            }
+        })
+        .collect()
+}
+
 /// Overlapping crops that find small effects the whole page misses, row by
 /// row. None for pages under 320 px.
 pub fn effect_views(width: f64, height: f64) -> Vec<View> {
@@ -600,5 +688,48 @@ mod tests {
             ..line
         };
         assert_eq!(balloon_of(&effect, &balloons), None);
+    }
+
+    #[test]
+    fn a_view_is_drawn_without_what_lies_around_it() {
+        // Four columns: black, two shades, white; the view holds the middle two.
+        let rgba: Vec<u8> = [0_u8, 51, 204, 255]
+            .iter()
+            .flat_map(|&v| [v, v, v, 255])
+            .collect();
+        let view = View {
+            left: 1.0,
+            top: 0.0,
+            width: 2.0,
+            height: 1.0,
+        };
+        let planes = input(&rgba, 4, 1, &view).unwrap();
+        assert_eq!(planes.len(), 3 * INPUT_SIDE * INPUT_SIDE);
+        let row = &planes[..INPUT_SIDE];
+        assert!((row[0] - 0.2).abs() < 1e-6 && (row[INPUT_SIDE - 1] - 0.8).abs() < 1e-6);
+        assert!(row.is_sorted());
+        let outside = View { left: 3.0, ..view };
+        assert!(input(&rgba, 4, 1, &outside).is_none());
+        assert!(input(&rgba[4..], 4, 1, &view).is_none());
+    }
+
+    #[test]
+    fn detections_come_surest_first_and_in_places_of_the_page() {
+        let view = View {
+            left: 100.0,
+            top: 50.0,
+            width: 200.0,
+            height: 400.0,
+        };
+        let scores = [0.1, 0.9, 0.2, 0.3, 0.0, 0.8];
+        let boxes = [0.0, 0.0, 0.5, 0.5, 0.25, 0.5, 1.0, 1.0];
+        let rows = super::found(&scores, &boxes, &view);
+        assert_eq!(rows.len(), 6);
+        assert_eq!(rows[0].label, 1.0);
+        assert_eq!((rows[0].right, rows[0].bottom), (200.0, 250.0));
+        assert_eq!(
+            (rows[1].label, rows[1].left, rows[1].top),
+            (2.0, 150.0, 250.0)
+        );
     }
 }

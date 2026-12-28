@@ -167,3 +167,38 @@ test('an app without the speech models says so, and errors reach the caller',asy
   for(const call of [()=>api.engineListen(samples,'vi'),()=>api.engineOpenListening(),()=>api.engineHeard(samples)])
     await assert.rejects(call(),/damaged/);
 });
+
+test('the app reads text when its reader is ready, and the browser when it cannot',async()=>{
+  const clock={now:0};let reader:any={phase:'idle'},opened=0,asked=NaN,rows=new Float64Array(2*300*6).map((_,i)=>i);
+  const routes={
+    '/status':()=>{if(++asked===3)reader={phase:'ready',provider:'directml'};return {body:{...ready,reader}};},
+    '/read/open':()=>{opened++;reader={phase:'loading'};return {body:{}};},
+    '/read/views':()=>({body:rows}),
+    '/read/crops':(init:any)=>({body:init.body.size===24?[{text:'あ',confidence:.9},{text:'い',confidence:.8}]:[]}),
+  };
+  const {api,calls}=context('?engine=1',routes,clock);
+  const progress:string[]=[];
+  // The browser has its own copy: no page waits for the app to get ready.
+  assert.equal(await api.engineReads(async()=>true),false);
+  assert.equal(opened,1);
+  // Without one this waits, so that nothing is downloaded twice.
+  clock.now+=1000;
+  asked=0;
+  assert.equal(await api.engineReads(async()=>false,(note:string)=>progress.push(note)),true);
+  assert.ok(progress.length);
+  const views=[{left:0,top:0,width:4,height:2},{left:1,top:0,width:2,height:2}];
+  const found=await api.engineReadViews(new Uint8ClampedArray(32),4,2,views,false);
+  assert.deepEqual([found.length,found[1][0]],[2,1800]);
+  assert.ok(calls.includes('POST https://lilyzono-engine.localhost/read/views?width=4&height=2&views=0,0,4,2;1,0,2,2&device=gpu'));
+  rows=rows.slice(1);
+  await assert.rejects(api.engineReadViews(new Uint8ClampedArray(32),4,2,views,false),/wrong size/);
+  const crop={data:new Uint8ClampedArray(12),width:3,height:1};
+  assert.deepEqual([...await api.engineReadCrops([crop,crop],true)],['あ','い']);
+  await assert.rejects(api.engineReadCrops([crop],true),/do not match/);
+  api.stopEngineReads('lost');
+  assert.equal(await api.engineReads(async()=>true),false);
+
+  const older=context('?engine=1',{'/status':()=>({body:ready})});
+  assert.equal(await older.api.engineReads(async()=>false),false,'an app without the reader');
+  assert.ok(!older.calls.some(call=>call.includes('/read/')));
+});

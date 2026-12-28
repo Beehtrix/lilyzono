@@ -90,6 +90,8 @@ export interface EditorCoreExports
   image_tensor(width: number, left: number, top: number, right: number, bottom: number): WasmPtr;
   prepare_image_mask(pixels: number): WasmPtr;
   live_displacement(w: number, h: number): number;
+  picture_header(w: number, h: number): WasmPtr;
+  picture_header_length(): number;
   live_paper(w: number, h: number, l: number, t: number, r: number, b: number): WasmBool;
   masked_image_tensor(): WasmPtr;
   mask_dilate(width: number, height: number, radius: number): WasmPtr;
