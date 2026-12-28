@@ -2,7 +2,7 @@
 
 <h1 align="center">Lilyzono</h1>
 
-<p align="center"><b>Nói “dịch trang 2”, LilyDive làm cho bạn.</b><br>Ứng dụng Windows miễn phí, mã nguồn mở để dịch manga, manhwa và manhua.</p>
+<p align="center"><b>Mở truyện trong trình duyệt, Đồng hành đặt chữ tiếng Việt lên trang trong chưa tới 1 giây.</b><br>Ứng dụng Windows miễn phí, mã nguồn mở để dịch manga, manhwa và manhua.</p>
 
 <p align="center">
   <a href="https://github.com/lilyzono-world/lilyzono/actions/workflows/ci.yml"><img src="https://github.com/lilyzono-world/lilyzono/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -14,19 +14,53 @@
 
 <p align="center">Khoảng 125 MB, cho Windows 10 và 11 bản 64-bit. Không có bộ cài: giải nén ZIP rồi mở app là dùng được. <a href="#cài-app">Hướng dẫn chi tiết</a></p>
 
-![Gõ “dịch trang 2” cho LilyDive: nó mở trang 2 rồi dịch, bóng thoại đổi từ tiếng Nhật sang tiếng Việt](docs/images/lilydive-demo-vi.webp)
+![Đồng hành thay chữ Nhật trong bóng thoại bằng tiếng Việt, cuộn trang thì dịch tiếp phần mới](docs/images/companion-demo-vi.webp)
 
-<p align="center"><a href="#lilydive">LilyDive</a> · <a href="#studio">Studio</a> · <a href="#đồng-hành">Đồng hành</a> · <a href="#bộ-dịch">Bộ dịch</a> · <a href="#cài-app">Cài app</a> · <a href="#dữ-liệu-nào-rời-khỏi-máy">Dữ liệu nào rời khỏi máy</a> · <a href="#dựng-từ-mã-nguồn">Dựng từ mã nguồn</a></p>
+<p align="center"><sub>Hai phần của một trang, chạy đúng tốc độ thật: 0,68 và 0,44 giây sau khi ngừng cuộn, trên laptop RTX 4060.<br>Lời Việt được chuẩn bị sẵn; khi dùng bộ dịch thì cộng thêm thời gian bộ dịch trả lời.</sub></p>
 
+<p align="center"><a href="#đồng-hành">Đồng hành</a> · <a href="#lilydive">LilyDive</a> · <a href="#studio">Studio</a> · <a href="#bộ-dịch">Bộ dịch</a> · <a href="#cài-app">Cài app</a> · <a href="#dữ-liệu-nào-rời-khỏi-máy">Dữ liệu nào rời khỏi máy</a> · <a href="#dựng-từ-mã-nguồn">Dựng từ mã nguồn</a></p>
+
+- [**Đồng hành**](#đồng-hành) hiện bản dịch ngay trên cửa sổ đang mở truyện, không cần nhập trang nào. Có card đồ họa thì mất chưa tới 1 giây, cộng thời gian của bộ dịch.
 - [**LilyDive**](#lilydive) thao tác trong app thay bạn khi bạn nói hoặc gõ điều cần làm.
 - [**Studio**](#studio) xóa chữ, dịch và dàn chữ cho một trang hoặc cả chương.
-- [**Đồng hành**](#đồng-hành) hiện bản dịch ngay trên cửa sổ đang mở truyện, không cần nhập trang nào.
 
 App tìm chữ, xóa chữ và dàn chữ ngay trên máy bạn, không gửi ảnh đi đâu. Tải model xong thì các bước này chạy được khi không có mạng. Không bắt buộc có card NVIDIA. Truyện tiếng Nhật, Hàn hoặc Trung dịch được sang tiếng Việt, Anh, Tây Ban Nha, Bồ Đào Nha, Indonesia, Pháp, Đức hoặc Ý, tùy [bộ dịch](#bộ-dịch) bạn chọn.
 
 Nếu thấy Lilyzono có ích, bạn tặng repo một sao để nhiều người đọc và dịch truyện tìm thấy app hơn.
 
+## Đồng hành
+
+<p align="center"><img src="desktop/assets/pet/idle.webp" width="20%" align="middle" alt="Nhân vật Đồng hành"><img src="docs/brand/tagline-vi.svg" width="79%" align="middle" alt="Đọc truyện dịch mọi nền tảng ngay trên máy của bạn"></p>
+
+Đọc truyện trong trình duyệt hoặc ứng dụng đọc truyện như bình thường. Khi bạn dừng cuộn, Lilyzono dịch phần đang hiện; khi bạn cuộn tiếp, bản dịch ẩn đi.
+
+1. Trong Studio, chọn Google Dịch, ChatGPT, API Key hoặc model trên máy, rồi bấm **Đồng hành**.
+2. Chọn cửa sổ đang mở truyện. Kéo chuột trên ảnh xem trước để khoanh vùng truyện, hoặc giữ nguyên cả cửa sổ.
+3. Bấm **Bắt đầu dịch**. Bạn có thể thu nhỏ Studio.
+
+**Bấm vào nhân vật** để tạm dừng hoặc dịch tiếp, **kéo** để dời chỗ, **bấm chuột phải** để xem bản gốc, chọn lại vùng, đổi cửa sổ hoặc về Studio. Kiểu hiển thị **Nhanh** phủ màu nền lên chữ gốc; **Chất lượng** vẽ lại nền và lâu hơn.
+
+**Nhanh đến đâu?** Tính từ lúc trang ngừng cuộn đến khi chữ hiện lên, không tính thời gian bộ dịch trả lời:
+
+| Cửa sổ | Máy | Thời gian |
+| --- | --- | --- |
+| Một trang, 1233 × 986 | Laptop RTX 4060 | Trung bình 0,44 giây, lâu nhất 0,73 (14 lần) |
+| Hai trang cạnh nhau, 2403 × 986 | Laptop RTX 4060 | Trung bình 0,68 giây, lâu nhất 0,82 (13 lần) |
+| Hai trang cạnh nhau, 2403 × 986 | Không dùng card, i7-13650HX | Trung bình 1,9 giây, lâu nhất 2,4 (13 lần) |
+
+Đây là truyện tiếng Nhật, kiểu hiển thị **Nhanh**, khi model đã nạp xong. Hàng đầu giữ SFX, hai hàng sau xóa SFX. Google Dịch nhận mọi câu của trang trong một lần gửi. Muốn Studio cũng nhanh như vậy, chọn **Xử lý siêu tốc** trong **Cấu hình → Chọn tốc độ**.
+
+<sub>Hình ở đầu trang do Đồng hành vẽ ra, dùng font cài trên laptop đó. Trang truyện được đăng với sự cho phép và không thuộc giấy phép của repo này.</sub>
+
+**Quét chương** chụp cả chương từ cửa sổ đó thành các trang để làm trong Studio, và không gọi bộ dịch nào:
+
+1. Mở đầu chương, chọn cửa sổ, khoanh sát vùng truyện, rồi chọn **Tự cuộn**, cuộn bằng tay hoặc lật từng trang.
+2. Bấm **Bắt đầu quét** và để cửa sổ hiện trên màn hình. Nếu cuộn tay, chừa lại một phần ảnh cũ để app ghép.
+3. Bấm **Kết thúc** trước khi trang web sang chương khác. Xem lại các chỗ cắt được đánh dấu rồi nhập vào Studio, tối đa 120 trang mỗi bộ.
+
 ## LilyDive
+
+![Gõ “dịch trang 2” cho LilyDive: nó mở trang 2 rồi dịch, bóng thoại đổi từ tiếng Nhật sang tiếng Việt](docs/images/lilydive-demo-vi.webp)
 
 Bấm **LilyDive** ở thanh trên cùng. Một bông hoa hiện ở đầu cửa sổ và micro bật lên, bạn nói luôn được, bằng tiếng Việt hoặc tiếng Anh. Muốn gõ thì bấm vào bông hoa.
 
@@ -55,7 +89,7 @@ Bấm **LilyDive** ở thanh trên cùng. Một bông hoa hiện ở đầu cử
 
 LilyDive chỉ thao tác trong Studio, không điều khiển chương trình khác.
 
-<sub>Đoạn hình động ở đầu trang chạy đúng tốc độ thật, trên laptop có RTX 4060 và khi model đã nạp xong. Ở đây yêu cầu được gõ; khi bật micro, bạn chỉ cần nói câu đó. Dòng chữ dưới hình là phụ đề. **Auto** đang bật nên LilyDive không chờ bấm **Cho phép**. Quay bằng bản sau v0.10.1 với một trang mẫu có sẵn trong app và Google Dịch.</sub>
+<sub>Đoạn hình động ở trên chạy đúng tốc độ thật, trên laptop có RTX 4060 và khi model đã nạp xong. Ở đây yêu cầu được gõ; khi bật micro, bạn chỉ cần nói câu đó. Dòng chữ dưới hình là phụ đề. **Auto** đang bật nên LilyDive không chờ bấm **Cho phép**. Quay bằng bản sau v0.10.1 với một trang mẫu có sẵn trong app và Google Dịch.</sub>
 
 ## Studio
 
@@ -90,24 +124,6 @@ Cách dùng từng phần có trong [hướng dẫn sử dụng](docs/guides/huo
 **Nhanh đến đâu?** Studio có hai tốc độ. Trên laptop RTX 4060, một trang 800 × 1149 mất khoảng 4 giây với **Xử lý Ultra** (vẽ lại nền) và khoảng 1 giây với **Xử lý siêu tốc** (phủ màu nền lên chữ). Khi tắt card đồ họa là khoảng 20 và 1 giây. Số này không tính thời gian dịch.
 
 <sub>Đoạn hình động dùng trang truyện trong bảng, lời Việt cũng nhập tay, và đã cắt thời gian chờ. Đoạn hình động và ảnh đã xóa chữ làm bằng bản sau v0.9.9 với font đi kèm app; ảnh dàn chữ làm bằng app 0.9.4 với font cài trên máy.</sub>
-
-## Đồng hành
-
-<p align="center"><img src="desktop/assets/pet/idle.webp" width="20%" align="middle" alt="Nhân vật Đồng hành"><img src="docs/brand/tagline-vi.svg" width="79%" align="middle" alt="Đọc truyện dịch mọi nền tảng ngay trên máy của bạn"></p>
-
-Đọc truyện trong trình duyệt hoặc ứng dụng đọc truyện như bình thường. Khi bạn dừng cuộn, Lilyzono dịch phần đang hiện; khi bạn cuộn tiếp, bản dịch ẩn đi.
-
-1. Trong Studio, chọn Google Dịch, ChatGPT, API Key hoặc model trên máy, rồi bấm **Đồng hành**.
-2. Chọn cửa sổ đang mở truyện. Kéo chuột trên ảnh xem trước để khoanh vùng truyện, hoặc giữ nguyên cả cửa sổ.
-3. Bấm **Bắt đầu dịch**. Bạn có thể thu nhỏ Studio.
-
-**Bấm vào nhân vật** để tạm dừng hoặc dịch tiếp, **kéo** để dời chỗ, **bấm chuột phải** để xem bản gốc, chọn lại vùng, đổi cửa sổ hoặc về Studio. Kiểu hiển thị **Nhanh** phủ màu nền lên chữ gốc; **Chất lượng** vẽ lại nền và lâu hơn.
-
-**Quét chương** chụp cả chương từ cửa sổ đó thành các trang để làm trong Studio, và không gọi bộ dịch nào:
-
-1. Mở đầu chương, chọn cửa sổ, khoanh sát vùng truyện, rồi chọn **Tự cuộn**, cuộn bằng tay hoặc lật từng trang.
-2. Bấm **Bắt đầu quét** và để cửa sổ hiện trên màn hình. Nếu cuộn tay, chừa lại một phần ảnh cũ để app ghép.
-3. Bấm **Kết thúc** trước khi trang web sang chương khác. Xem lại các chỗ cắt được đánh dấu rồi nhập vào Studio, tối đa 120 trang mỗi bộ.
 
 ## Bộ dịch
 

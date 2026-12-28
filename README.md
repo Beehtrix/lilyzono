@@ -2,7 +2,7 @@
 
 <h1 align="center">Lilyzono</h1>
 
-<p align="center"><b>Say “translate page 2”, and LilyDive does it.</b><br>A free, open-source Windows app that translates manga, manhwa and manhua.</p>
+<p align="center"><b>Open a comic in your browser, and the Companion letters it in your language in under a second.</b><br>A free, open-source Windows app that translates manga, manhwa and manhua.</p>
 
 <p align="center">
   <a href="https://github.com/lilyzono-world/lilyzono/actions/workflows/ci.yml"><img src="https://github.com/lilyzono-world/lilyzono/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -14,19 +14,53 @@
 
 <p align="center">About 125 MB, for 64-bit Windows 10 and 11. No installer: extract the ZIP and open the app. <a href="#install">How to install</a></p>
 
-![LilyDive hears “Translate page two to English”, opens page 2 and translates it, and the speech bubble changes from Japanese to English](docs/images/lilydive-demo-en.webp)
+![The Companion replaces the Japanese in the balloons with English, and does so again when the page is scrolled](docs/images/companion-demo-en.webp)
 
-<p align="center"><a href="#lilydive">LilyDive</a> · <a href="#studio">Studio</a> · <a href="#companion">Companion</a> · <a href="#translators">Translators</a> · <a href="#install">Install</a> · <a href="#what-leaves-your-computer">What leaves your computer</a> · <a href="#build-from-source">Build from source</a></p>
+<p align="center"><sub>Two views of a page, in real time: 0.58 and 0.43 seconds after the scrolling stopped, on a laptop with an RTX 4060.<br>The English lines were prepared; a translator adds the time it needs to answer.</sub></p>
 
+<p align="center"><a href="#companion">Companion</a> · <a href="#lilydive">LilyDive</a> · <a href="#studio">Studio</a> · <a href="#translators">Translators</a> · <a href="#install">Install</a> · <a href="#what-leaves-your-computer">What leaves your computer</a> · <a href="#build-from-source">Build from source</a></p>
+
+- [**Companion**](#companion) shows the translation over the window your comic is open in, without importing any page. With a graphics card this takes under a second, plus the time of the translator.
 - [**LilyDive**](#lilydive) works the app for you when you say or type what you want.
 - [**Studio**](#studio) removes the text, translates it and letters it again, for one page or a whole chapter.
-- [**Companion**](#companion) shows the translation over the window your comic is open in, without importing any page.
 
 The app finds, removes and letters text on your computer and sends no picture anywhere for it. Once the models are downloaded, these steps work offline. An NVIDIA card is not required. Comics in Japanese, Korean or Chinese can be translated into Vietnamese, English, Spanish, Portuguese, Indonesian, French, German or Italian, depending on the [translator](#translators).
 
 If Lilyzono is useful to you, a star on this page helps other readers and translators find it.
 
+## Companion
+
+<p align="center"><img src="desktop/assets/pet/idle.webp" width="20%" align="middle" alt="The Companion character"><img src="docs/brand/tagline-en.svg" width="79%" align="middle" alt="Read translated comics from any platform right on your computer"></p>
+
+Read in your browser or comic reader as usual. When you stop scrolling, Lilyzono translates the part in view; when you scroll on, the translation goes away.
+
+1. In Studio, choose Google Translate, ChatGPT, an API key or a model on your computer, then click **Companion**.
+2. Choose the window your comic is open in. Drag over the preview to mark the comic, or keep the whole window.
+3. Click **Start translating**. You can minimize Studio.
+
+**Click the character** to pause or go on, **drag** it out of the way, and **right-click** it to see the original, change the area or the window, or return to Studio. The **Fast** preview covers the original text with the background colour; **Quality** redraws the background and takes longer.
+
+**How fast is it?** Measured from the moment the page stops moving until the lettering is on it, without the time the translator needs to answer:
+
+| Window | Computer | Time |
+| --- | --- | --- |
+| One page, 1233 × 986 | RTX 4060 Laptop | 0.44 seconds on average, 0.73 at most (14 views) |
+| Two pages side by side, 2403 × 986 | RTX 4060 Laptop | 0.68 seconds on average, 0.82 at most (13 views) |
+| Two pages side by side, 2403 × 986 | No graphics card, i7-13650HX | 1.9 seconds on average, 2.4 at most (13 views) |
+
+These are Japanese pages with the **Fast** preview and the models already loaded. Sound effects were kept in the first row and removed in the others. Google Translate gets the lines of a page in one request. To letter pages this fast in Studio, choose **Fast** under **Config → Choose the speed**.
+
+<sub>The pictures at the top of this page are what the Companion drew, with the fonts that laptop has. The page is shown with permission and is not covered by this repository's license.</sub>
+
+**Scan chapter** captures a whole chapter from that window as pages to work on in Studio, and does not call any translator:
+
+1. Go to the start of the chapter, choose the window, mark the comic closely, and choose **Auto-scroll**, scrolling by hand or turning pages by hand.
+2. Click **Start scan** and keep the window visible. If you scroll by hand, leave some of the last view on screen so that the app can join the pictures.
+3. Click **Finish** before the site goes on to the next chapter. Check the cuts that are marked, then import the pages into Studio, up to 120 in a set.
+
 ## LilyDive
+
+![LilyDive hears “Translate page two to English”, opens page 2 and translates it, and the speech bubble changes from Japanese to English](docs/images/lilydive-demo-en.webp)
 
 Press **LilyDive** in the top bar. A flower appears at the top of the window and the microphone turns on, so you can start talking, in English or Vietnamese. To type instead, click the flower.
 
@@ -55,7 +89,7 @@ Press **LilyDive** in the top bar. A flower appears at the top of the window and
 
 LilyDive works in Studio only and does not control other programs.
 
-<sub>The recording at the top of this page runs in real time, on a laptop with an RTX 4060 and with the models already loaded. The request is spoken by a computer voice, and the line under the picture is a caption. **Auto** is on, so LilyDive does not wait for **Allow**. It was made with a build after v0.10.1, a sample page that comes with the app and Google Translate.</sub>
+<sub>The recording above runs in real time, on a laptop with an RTX 4060 and with the models already loaded. The request is spoken by a computer voice, and the line under the picture is a caption. **Auto** is on, so LilyDive does not wait for **Allow**. It was made with a build after v0.10.1, a sample page that comes with the app and Google Translate.</sub>
 
 ## Studio
 
@@ -90,24 +124,6 @@ The [user guide](docs/guides/user-guide.md) explains each part.
 **How fast is it?** Studio has two speeds. On a laptop with an RTX 4060, a page of 800 × 1149 took about 4 seconds with **Ultra**, which redraws the background, and about 1 second with **Fast**, which covers the text with the background colour. With the graphics card turned off it was about 20 and 1. The time for translating is not included.
 
 <sub>The recording shows the page in the table, with the same typed lines and widened boxes, and leaves out the waiting. Both were made with a build after v0.9.9 and fonts that come with the app.</sub>
-
-## Companion
-
-<p align="center"><img src="desktop/assets/pet/idle.webp" width="20%" align="middle" alt="The Companion character"><img src="docs/brand/tagline-en.svg" width="79%" align="middle" alt="Read translated comics from any platform right on your computer"></p>
-
-Read in your browser or comic reader as usual. When you stop scrolling, Lilyzono translates the part in view; when you scroll on, the translation goes away.
-
-1. In Studio, choose Google Translate, ChatGPT, an API key or a model on your computer, then click **Companion**.
-2. Choose the window your comic is open in. Drag over the preview to mark the comic, or keep the whole window.
-3. Click **Start translating**. You can minimize Studio.
-
-**Click the character** to pause or go on, **drag** it out of the way, and **right-click** it to see the original, change the area or the window, or return to Studio. The **Fast** preview covers the original text with the background colour; **Quality** redraws the background and takes longer.
-
-**Scan chapter** captures a whole chapter from that window as pages to work on in Studio, and does not call any translator:
-
-1. Go to the start of the chapter, choose the window, mark the comic closely, and choose **Auto-scroll**, scrolling by hand or turning pages by hand.
-2. Click **Start scan** and keep the window visible. If you scroll by hand, leave some of the last view on screen so that the app can join the pictures.
-3. Click **Finish** before the site goes on to the next chapter. Check the cuts that are marked, then import the pages into Studio, up to 120 in a set.
 
 ## Translators
 

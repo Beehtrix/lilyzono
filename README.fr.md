@@ -2,7 +2,7 @@
 
 <h1 align="center">Lilyzono</h1>
 
-<p align="center"><b>Dites « translate page 2 », et LilyDive le fait.</b><br>Une application Windows gratuite et open source pour traduire des mangas, manhwa et manhua.</p>
+<p align="center"><b>Ouvrez une bande dessinée dans votre navigateur : Companion la lettre dans votre langue en moins d'une seconde.</b><br>Une application Windows gratuite et open source pour traduire des mangas, manhwa et manhua.</p>
 
 <p align="center">
   <a href="https://github.com/lilyzono-world/lilyzono/actions/workflows/ci.yml"><img src="https://github.com/lilyzono-world/lilyzono/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -14,19 +14,53 @@
 
 <p align="center">Environ 125 Mo, pour Windows 10 et 11 en 64 bits. Pas d'installateur : extrayez le ZIP et ouvrez l'application. <a href="#installation">Comment installer</a></p>
 
-![LilyDive entend « Translate page two to English », ouvre la page 2 et la traduit ; la bulle passe du japonais à l'anglais](docs/images/lilydive-demo-en.webp)
+![Companion remplace le japonais des bulles par de l'anglais, et recommence quand la page défile](docs/images/companion-demo-en.webp)
 
-<p align="center"><a href="#lilydive">LilyDive</a> · <a href="#studio">Studio</a> · <a href="#companion">Companion</a> · <a href="#traducteurs">Traducteurs</a> · <a href="#installation">Installation</a> · <a href="#ce-qui-quitte-votre-ordinateur">Ce qui quitte votre ordinateur</a> · <a href="#compiler-depuis-les-sources">Compiler depuis les sources</a></p>
+<p align="center"><sub>Deux vues d'une page, en temps réel : 0,58 et 0,43 seconde après la fin du défilement, sur un portable avec une RTX 4060.<br>Les répliques anglaises étaient prêtes ; un traducteur ajoute son temps de réponse.</sub></p>
 
+<p align="center"><a href="#companion">Companion</a> · <a href="#lilydive">LilyDive</a> · <a href="#studio">Studio</a> · <a href="#traducteurs">Traducteurs</a> · <a href="#installation">Installation</a> · <a href="#ce-qui-quitte-votre-ordinateur">Ce qui quitte votre ordinateur</a> · <a href="#compiler-depuis-les-sources">Compiler depuis les sources</a></p>
+
+- [**Companion**](#companion) affiche la traduction par-dessus la fenêtre où votre bande dessinée est ouverte, sans importer de page. Avec une carte graphique, il faut moins d'une seconde, plus le temps du traducteur.
 - [**LilyDive**](#lilydive) utilise l'application à votre place quand vous dites ou tapez ce que vous voulez.
 - [**Studio**](#studio) retire le texte, le traduit et le remet en place, pour une page ou un chapitre entier.
-- [**Companion**](#companion) affiche la traduction par-dessus la fenêtre où votre bande dessinée est ouverte, sans importer de page.
 
 L'application trouve, retire et lettre le texte sur votre ordinateur et n'envoie aucune image pour cela. Une fois les modèles téléchargés, ces étapes fonctionnent hors ligne. Une carte NVIDIA n'est pas nécessaire. Les bandes dessinées en japonais, en coréen ou en chinois peuvent être traduites en vietnamien, anglais, espagnol, portugais, indonésien, français, allemand ou italien, selon le [traducteur](#traducteurs). L'interface existe en vietnamien et en anglais ; les noms des boutons sont donnés ici en anglais.
 
 Si Lilyzono vous est utile, une étoile sur cette page aide d'autres lecteurs et traducteurs à le trouver.
 
+## Companion
+
+<p align="center"><img src="desktop/assets/pet/idle.webp" width="20%" align="middle" alt="Le personnage de Companion"><img src="docs/brand/tagline-en.svg" width="79%" align="middle" alt="Read translated comics from any platform right on your computer"></p>
+
+Lisez dans votre navigateur ou votre lecteur de bandes dessinées comme d'habitude. Quand vous arrêtez de défiler, Lilyzono traduit la partie visible ; quand vous reprenez, la traduction disparaît.
+
+1. Dans Studio, choisissez Google Translate, ChatGPT, une clé API ou un modèle sur votre ordinateur, puis cliquez sur **Companion**.
+2. Choisissez la fenêtre où la bande dessinée est ouverte. Faites glisser sur l'aperçu pour la délimiter, ou gardez toute la fenêtre.
+3. Cliquez sur **Start translating**. Vous pouvez réduire Studio.
+
+**Cliquez sur le personnage** pour mettre en pause ou reprendre, **faites-le glisser** s'il gêne, et **faites un clic droit** pour voir l'original, changer la zone ou la fenêtre, ou revenir à Studio. L'aperçu **Fast** couvre le texte original avec la couleur du fond ; **Quality** redessine le fond et prend plus de temps.
+
+**Est-ce rapide ?** Temps mesuré entre l'arrêt de la page et l'affichage du lettrage, sans le temps de réponse du traducteur :
+
+| Fenêtre | Ordinateur | Temps |
+| --- | --- | --- |
+| Une page, 1233 × 986 | Portable avec RTX 4060 | 0,44 seconde en moyenne, 0,73 au plus (14 vues) |
+| Deux pages côte à côte, 2403 × 986 | Portable avec RTX 4060 | 0,68 seconde en moyenne, 0,82 au plus (13 vues) |
+| Deux pages côte à côte, 2403 × 986 | Sans carte graphique, i7-13650HX | 1,9 seconde en moyenne, 2,4 au plus (13 vues) |
+
+Ce sont des pages japonaises, avec l'aperçu **Fast** et les modèles déjà chargés. Les effets sonores étaient gardés dans la première ligne et retirés dans les autres. Google Translate reçoit les répliques d'une page en une seule requête. Pour lettrer aussi vite dans Studio, choisissez **Fast** dans **Config → Choose the speed**.
+
+<sub>Les images en haut de cette page ont été dessinées par Companion, avec les polices de ce portable. La page est montrée avec autorisation et n'est pas couverte par la licence de ce dépôt.</sub>
+
+**Scan chapter** capture un chapitre entier depuis cette fenêtre sous forme de pages à travailler dans Studio, et n'appelle aucun traducteur :
+
+1. Allez au début du chapitre, choisissez la fenêtre, délimitez la bande dessinée au plus près, puis choisissez **Auto-scroll**, le défilement à la main ou les pages tournées à la main.
+2. Cliquez sur **Start scan** et gardez la fenêtre visible. Si vous défilez à la main, laissez une partie de la vue précédente à l'écran pour que l'application puisse joindre les images.
+3. Cliquez sur **Finish** avant que le site passe au chapitre suivant. Vérifiez les coupes signalées, puis importez les pages dans Studio, 120 au plus par lot.
+
 ## LilyDive
+
+![LilyDive entend « Translate page two to English », ouvre la page 2 et la traduit ; la bulle passe du japonais à l'anglais](docs/images/lilydive-demo-en.webp)
 
 Appuyez sur **LilyDive** dans la barre du haut. Une fleur apparaît en haut de la fenêtre et le micro s'allume : vous pouvez parler tout de suite, en anglais ou en vietnamien. Pour taper, cliquez sur la fleur.
 
@@ -55,7 +89,7 @@ Appuyez sur **LilyDive** dans la barre du haut. Une fleur apparaît en haut de l
 
 LilyDive n'agit que dans Studio et ne contrôle aucun autre programme.
 
-<sub>L'enregistrement en haut de cette page est en temps réel, sur un ordinateur portable avec une RTX 4060 et les modèles déjà chargés. La demande est dite par une voix de synthèse, et la ligne sous l'image est un sous-titre. **Auto** est activé : LilyDive n'attend donc pas **Allow**. Il a été fait avec une version postérieure à la v0.10.1, une page d'exemple fournie avec l'application et Google Translate.</sub>
+<sub>L'enregistrement ci-dessus est en temps réel, sur un ordinateur portable avec une RTX 4060 et les modèles déjà chargés. La demande est dite par une voix de synthèse, et la ligne sous l'image est un sous-titre. **Auto** est activé : LilyDive n'attend donc pas **Allow**. Il a été fait avec une version postérieure à la v0.10.1, une page d'exemple fournie avec l'application et Google Translate.</sub>
 
 ## Studio
 
@@ -90,24 +124,6 @@ Le [guide d'utilisation](docs/guides/user-guide.md) (en anglais) explique chaque
 **Est-ce rapide ?** Studio propose deux vitesses. Sur un portable avec une RTX 4060, une page de 800 × 1149 a pris environ 4 secondes avec **Ultra**, qui redessine le fond, et environ 1 seconde avec **Fast**, qui couvre le texte avec la couleur du fond. Sans la carte graphique, environ 20 et 1. Le temps de traduction n'est pas compté.
 
 <sub>L'enregistrement montre la page du tableau, avec les mêmes répliques tapées et les mêmes cadres élargis, sans les temps d'attente. Les deux ont été faits avec une version postérieure à la v0.9.9 et des polices fournies avec l'application.</sub>
-
-## Companion
-
-<p align="center"><img src="desktop/assets/pet/idle.webp" width="20%" align="middle" alt="Le personnage de Companion"><img src="docs/brand/tagline-en.svg" width="79%" align="middle" alt="Read translated comics from any platform right on your computer"></p>
-
-Lisez dans votre navigateur ou votre lecteur de bandes dessinées comme d'habitude. Quand vous arrêtez de défiler, Lilyzono traduit la partie visible ; quand vous reprenez, la traduction disparaît.
-
-1. Dans Studio, choisissez Google Translate, ChatGPT, une clé API ou un modèle sur votre ordinateur, puis cliquez sur **Companion**.
-2. Choisissez la fenêtre où la bande dessinée est ouverte. Faites glisser sur l'aperçu pour la délimiter, ou gardez toute la fenêtre.
-3. Cliquez sur **Start translating**. Vous pouvez réduire Studio.
-
-**Cliquez sur le personnage** pour mettre en pause ou reprendre, **faites-le glisser** s'il gêne, et **faites un clic droit** pour voir l'original, changer la zone ou la fenêtre, ou revenir à Studio. L'aperçu **Fast** couvre le texte original avec la couleur du fond ; **Quality** redessine le fond et prend plus de temps.
-
-**Scan chapter** capture un chapitre entier depuis cette fenêtre sous forme de pages à travailler dans Studio, et n'appelle aucun traducteur :
-
-1. Allez au début du chapitre, choisissez la fenêtre, délimitez la bande dessinée au plus près, puis choisissez **Auto-scroll**, le défilement à la main ou les pages tournées à la main.
-2. Cliquez sur **Start scan** et gardez la fenêtre visible. Si vous défilez à la main, laissez une partie de la vue précédente à l'écran pour que l'application puisse joindre les images.
-3. Cliquez sur **Finish** avant que le site passe au chapitre suivant. Vérifiez les coupes signalées, puis importez les pages dans Studio, 120 au plus par lot.
 
 ## Traducteurs
 
