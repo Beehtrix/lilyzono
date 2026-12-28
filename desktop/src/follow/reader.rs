@@ -13,8 +13,8 @@ use windows_sys::{
         UI::{
             Shell::{ASSOCF_NONE, ASSOCSTR_EXECUTABLE, AssocQueryStringW},
             WindowsAndMessaging::{
-                EnumChildWindows, GetClassNameW, GetForegroundWindow, GetWindowRect,
-                IsWindowVisible,
+                EnumChildWindows, GA_ROOTOWNER, GW_OWNER, GetAncestor, GetClassNameW,
+                GetForegroundWindow, GetWindow, GetWindowRect, IsWindowVisible,
             },
         },
     },
@@ -90,7 +90,20 @@ fn program_of(pid: u32) -> Option<String> {
     (named != 0).then(|| program(&text_of(&path)))
 }
 
-/// Visible windows of the browser, front first.
+/// Whether the window belongs to another one, as the bubble does in which a
+/// browser offers to restore its pages.
+fn is_owned(id: u32) -> bool {
+    // SAFETY: takes any value and answers null for a window that is gone.
+    !unsafe { GetWindow(id as usize as _, GW_OWNER) }.is_null()
+}
+
+/// The window in front, or the one that owns it.
+fn front() -> u32 {
+    // SAFETY: neither call keeps anything, and both take a null window.
+    unsafe { GetAncestor(GetForegroundWindow(), GA_ROOTOWNER) as usize as u32 }
+}
+
+/// Visible windows of the browser, front first, without its bubbles and dialogs.
 pub(super) fn windows_of(browser: &str) -> Vec<Seen> {
     let own = std::process::id();
     let all = Window::all().unwrap_or_default();
@@ -100,7 +113,7 @@ pub(super) fn windows_of(browser: &str) -> Vec<Seen> {
             let pid = w.pid().ok().filter(|pid| *pid != own)?;
             let title = w.title().ok().filter(|title| !title.trim().is_empty())?;
             let program = program_of(pid).filter(|name| name == browser)?;
-            let id = w.id().ok()?;
+            let id = w.id().ok().filter(|id| !is_owned(*id))?;
             Some(Seen { id, title, program })
         })
         .collect()
@@ -183,10 +196,8 @@ impl Follower {
                 if this.lock().session != session {
                     return;
                 }
-                // SAFETY: a call without arguments.
-                let front = unsafe { GetForegroundWindow() } as usize as u32;
                 let settled = started.elapsed() >= SETTLED;
-                let Some(id) = pick(&before, &windows_of(browser), front, settled) else {
+                let Some(id) = pick(&before, &windows_of(browser), front(), settled) else {
                     continue;
                 };
                 let chosen = Chosen {
