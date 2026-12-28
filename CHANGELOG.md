@@ -1,5 +1,9 @@
 # Release history
 
+## Unreleased
+
+- The **Companion** button in the top bar has a colour of its own and shows the character that comes up when you press it.
+
 ## [v0.13.0](https://github.com/lilyzono-world/lilyzono/tree/v0.13.0) — A bookshelf, and a Companion that keeps up
 
 - **Bookshelf** is a third tab beside **Read** and **Edit**. It shows the comics in a folder on your computer: series with covers, their chapters, and which ones you have translated. Search, filter and sort them, open a chapter to read or to edit, or add several to **Batch** at once. It reads folders of pictures and CBZ, ZIP and PDF files. Files and folders you add or drop on it are copied into the folder; nothing there is replaced.

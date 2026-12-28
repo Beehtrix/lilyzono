@@ -121,3 +121,13 @@ html[data-shell="desktop"] .app-engine-pack button { justify-self: start; }
 html[data-shell="desktop"] .app-engine-pack[data-state="restart"] .field-note { font-weight: 600; }
 
 #window-translate[hidden] { display: none; }
+#window-translate:not([hidden]) {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; padding-block: 0; border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--ink); font-weight: 700; white-space: nowrap;
+}
+#window-translate:hover:not([hidden]) { background: color-mix(in srgb, var(--accent) 36%, transparent); }
+#window-translate img { flex: none; width: auto; height: 1.9em; }
+@media (max-width: 960px) {
+  /* The picture alone, so that LilyDive's flower keeps its place. */
+  #window-translate span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
