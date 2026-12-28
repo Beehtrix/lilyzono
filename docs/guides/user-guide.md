@@ -107,7 +107,9 @@ Type a title and press Enter.
 
 For an original in Japanese, Korean or Chinese, click **Read translated**: the app opens that page in your browser, and the **Companion** finds the window and translates the text on the page, also when you go to another chapter in the same window. If it has not found the window after 30 seconds, it shows the list of windows for you to choose from. The Companion does not read English, so English chapters only have a link.
 
-The facts and links come from [MangaDex](https://mangadex.org), and the summary from Wikipedia (CC BY-SA 4.0). The app passes on only links to publishers and shops it knows. Some chapters have to be paid for or do not open in every country, and many comics have no link to single chapters.
+Official sites with chapters to read come first, with their languages; sites that only sell volumes or tell about the comic are listed apart, below. The facts and links come from [MangaDex](https://mangadex.org) and [AniList](https://anilist.co), and the summary from Wikipedia (CC BY-SA 4.0). The app passes on only links to publishers and shops it knows. Some chapters have to be paid for or do not open in every country, and many comics have no link to single chapters.
+
+**Search on Google** opens Google's results for the title in your browser. Google shows every site it knows; the app does not check them. Choose one and call the **Companion** to translate the text in that window.
 
 Below that, each source shows the series it has; open one to see how many chapters there are. For each chapter:
 
@@ -120,7 +122,7 @@ The sources are:
 - OPDS catalogs you add with **Add source…**: your own Komga, Kavita or Calibre server, or any other OPDS 1.2 address. A name and password are kept on this computer, encrypted by Windows, and sent only to that server.
 - **From a link…** takes a link that leads straight to a CBZ, ZIP or PDF file.
 
-The app does not take pictures out of web pages, so the address of a reading site does not work here. CBR, RAR and EPUB files cannot be opened. A file can have up to 384 MB. Your search goes only to MangaDex and the sources searched, and to MangaDex and Wikipedia when you open a comic. This happens only when you press Enter or open **Find online**. Choose one source beside the search to search only that one. Download what you have the right to use.
+The app does not take pictures out of web pages, so the address of a reading site does not work here. CBR, RAR and EPUB files cannot be opened. A file can have up to 384 MB. Your search goes only to MangaDex, AniList and the sources searched, and to MangaDex, AniList and Wikipedia when you open a comic. This happens only when you press Enter or open **Find online**. Choose one source beside the search to search only that one. Download what you have the right to use.
 
 ## Several chapters
 

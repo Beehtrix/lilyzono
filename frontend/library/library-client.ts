@@ -79,7 +79,8 @@ export interface WebTitle {
 export interface WebTitleAbout {
   title: WebTitle;
   summary: { text: string; url: string } | null;
-  places: Array<{ kind: 'original' | 'english' | 'volumes'; site: string; url: string }>;
+  /** Official sites: with chapters, selling volumes, or only telling about it. */
+  places: Array<{ kind: 'read' | 'volumes' | 'about'; language: string; site: string; url: string }>;
   chapters: Array<{ number: string | null; title: string; language: string; site: string; url: string }>;
 }
 

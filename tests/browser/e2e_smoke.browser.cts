@@ -1904,7 +1904,8 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
         '/downloads': () => downloads,
         '/titles': () => ({ titles: [moon] }),
         '/title': () => ({ title: moon, summary: { text: 'Gió là truyện.', url: 'https://vi.wikipedia.org/wiki/Gio' },
-          places: [{ kind: 'original', site: 'shonenjumpplus.com', url: 'https://shonenjumpplus.com/1' }],
+          places: [{ kind: 'read', language: 'ja', site: 'shonenjumpplus.com', url: 'https://shonenjumpplus.com/1' },
+            { kind: 'volumes', language: 'ja', site: 'bookwalker.jp', url: 'https://bookwalker.jp/1' }],
           chapters: [['2', 'en'], ['2', 'vi'], ['1', 'vi'], ['3', 'ko']].map(([number, language]) => ({ number, title: 'T', language, site: 'mangaplus', url: 'https://mangaplus.shueisha.co.jp/' + number + language })) }),
       };
       window.fetch = async (address, options) => {
@@ -1993,9 +1994,9 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
       online: 'Giới thiệu truyện,Gió,Pepper,Gió,3 chương,Komga,Máy chủ đòi đăng nhập, hoặc tên và mật khẩu chưa đúng.',
       rows: 'Ch 1,Đọc,Đã có trong tủ,Chỉnh sửa,Ch 2,Đọc,Tải về,Chỉnh sửa,Ch 3,Đọc,Tải về,Chỉnh sửa,Ch 4', count: '3 chương', missing: 'Tải 2 chương',
       sent: 'Gió/Ch 2,Gió/Ch 3', after: 'Đã có trong tủ,Đã có trong tủ,Đã có trong tủ', kept: true,
-      about: '風 · An · Drama · 2020 · Đang ra,Gió là truyện. Wikipedia, CC BY-SA 4.0,2 chương trên trang chính thức,Chương 2: T,Chương 1: T,'
-        + 'Link từ MangaDex, chỉ hiện trang của nhà xuất bản. Có chương phải trả phí hoặc không mở được ở một số nước.',
-      links: '_blank https://shonenjumpplus.com/1,_blank https://mangaplus.shueisha.co.jp/2vi,_blank https://mangaplus.shueisha.co.jp/1vi', quiet: false,
+      about: '風 · An · Drama · 2020 · Đang ra,Gió là truyện. Wikipedia, CC BY-SA 4.0,Trang có chương để đọc,Trang không có chương: bookwalker.jp (Mua tập),2 chương trên trang chính thức,Chương 2: T,Chương 1: T,'
+        + 'Link từ MangaDex và AniList, chỉ hiện trang chính thức. Có chương phải trả phí hoặc không mở được ở một số nước.',
+      links: '_blank https://shonenjumpplus.com/1,_blank https://www.google.com/search?q=Gi%C3%B3+chapter,_blank https://www.google.com/search?q=%E9%A2%A8,_blank https://mangaplus.shueisha.co.jp/2vi,_blank https://mangaplus.shueisha.co.jp/1vi', quiet: false,
       // The dialogue is already Vietnamese in those chapters; the original and the Korean one are translated.
       translated: '', opened: ['https://shonenjumpplus.com/1 ja vi', 'https://mangaplus.shueisha.co.jp/3ko ko vi'],
       asked: '/list,/mark,/titles,/sources,/browse,/title,/download,/downloads',

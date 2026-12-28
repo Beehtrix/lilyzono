@@ -12,6 +12,7 @@
 
 mod about;
 mod add;
+mod anilist;
 mod catalog;
 mod sources;
 mod web;

@@ -1,10 +1,10 @@
 //! Tells about a comic and where its publisher lets people read it. Facts and
-//! addresses come from MangaDex, the summary from Wikipedia. No chapter, page or
-//! cover is taken from either, and of the addresses only those of publishers and
-//! shops are passed on (OFFICIAL), whatever else is listed.
+//! addresses come from MangaDex and AniList, the summary from Wikipedia. No
+//! chapter, page or cover is taken from them, and of the addresses only those of
+//! publishers and shops are passed on (OFFICIAL), whatever else is listed.
 
 use super::{
-    Library,
+    Library, anilist,
     web::{self, Problem},
 };
 use crate::route::{Answer, Reply};
@@ -50,11 +50,14 @@ const OFFICIAL: &[&str] = &[
     "comic.naver.com",
     "comic.pixiv.net",
     "comic.webnewtype.com",
+    "comico.jp",
     "comicpash.jp",
     "comicride.jp",
     "comikey.com",
     "coolmic.me",
+    "corocoro.jp",
     "cycomi.com",
+    "dongmanmanhua.cn",
     "ebookjapan.yahoo.co.jp",
     "emaqi.com",
     "firecross.jp",
@@ -68,23 +71,38 @@ const OFFICIAL: &[&str] = &[
     "ichijin-plus.com",
     "inkr.com",
     "j-novel.club",
+    "jumptoon.com",
     "kadokawa.co.jp",
     "kimicomi.com",
     "kodansha.co.jp",
     "kodansha.com",
     "kodansha.us",
+    "kuaikanmanhua.com",
     "kuragebunch.com",
+    "lezhin.com",
+    "lezhin.jp",
+    "lezhinus.com",
     "magcomi.com",
+    "manga-mee.jp",
+    "manga-one.com",
+    "manga-park.com",
     "manga-up.com",
     "manga.bilibili.com",
+    "manga.nicovideo.jp",
     "mangabox.me",
     "mangacross.jp",
     "mangamo.com",
     "mangaplaza.com",
+    "mangas.io",
+    "mangaz.com",
+    "manta.net",
     "onepeacebooks.com",
+    "ono.live",
     "page.kakao.com",
     "piccoma.com",
     "pocketcomics.com",
+    "seiga.nicovideo.jp",
+    "series.naver.com",
     "sevenseasentertainment.com",
     "shogakukan.co.jp",
     "shonen-sirius.com",
@@ -107,17 +125,55 @@ const OFFICIAL: &[&str] = &[
     "urasunday.com",
     "viz.com",
     "web-ace.jp",
+    "webcomicsapp.com",
     "webnovel.com",
     "websunday.net",
     "webtoon.kakao.com",
     "webtoons.com",
     "yanmaga.jp",
+    "yawaspi.com",
     "yenpress.com",
     "ynjn.jp",
     "younganimal.com",
     "youngchampion.jp",
     "youngjump.jp",
     "zerosumonline.com",
+];
+
+/// Those of them that sell volumes and have no chapters to read. Without "www.", and only the
+/// site itself: chapters are often on another one under the same name.
+const SHOPS: &[&str] = &[
+    "amazon.co.jp",
+    "books.shueisha.co.jp",
+    "bookwalker.com",
+    "bookwalker.jp",
+    "ebookjapan.yahoo.co.jp",
+    "global.bookwalker.jp",
+    "kodansha.us",
+    "onepeacebooks.com",
+    "sevenseasentertainment.com",
+    "square-enix-games.com",
+    "titan-comics.com",
+    "tokyopop.com",
+    "udonentertainment.com",
+    "viz.com",
+    "yenpress.com",
+];
+/// Pages of publishers and magazines that only tell about their comics.
+const TELLING: &[&str] = &[
+    "bigcomicbros.net",
+    "gekkansunday.net",
+    "kadokawa.co.jp",
+    "kodansha.co.jp",
+    "kodansha.com",
+    "shogakukan.co.jp",
+    "shonenjump.com",
+    "shonenmagazine.com",
+    "shueisha.co.jp",
+    "square-enix.com",
+    "takeshobo.co.jp",
+    "websunday.net",
+    "youngjump.jp",
 ];
 
 /// The address when it is one of a publisher or a shop.
@@ -133,29 +189,31 @@ pub fn official(address: &str) -> Option<Url> {
 }
 
 #[derive(Debug, PartialEq, Serialize)]
-struct Title {
-    id: String,
-    title: String,
+pub struct Title {
+    pub id: String,
+    pub title: String,
     /// In the language it was written in.
-    original: String,
-    language: String,
-    authors: Vec<String>,
-    genres: Vec<String>,
+    pub original: String,
+    pub language: String,
+    pub authors: Vec<String>,
+    pub genres: Vec<String>,
     /// ongoing, completed, hiatus or cancelled.
-    status: String,
-    year: Option<i64>,
+    pub status: String,
+    pub year: Option<i64>,
     /// How many chapters there are, once it is over.
-    chapters: Option<String>,
+    pub chapters: Option<String>,
     #[serde(skip)]
-    names: Vec<String>,
+    pub names: Vec<String>,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
-struct Place {
-    /// original, english or volumes.
-    kind: &'static str,
-    site: String,
-    url: String,
+pub struct Place {
+    /// read: it has chapters. volumes: it sells them. about: it only tells about the comic.
+    pub kind: &'static str,
+    /// Empty when it is not known.
+    pub language: String,
+    pub site: String,
+    pub url: String,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -173,11 +231,11 @@ struct Summary {
     url: String,
 }
 
-fn text(value: &Value) -> String {
+pub fn text(value: &Value) -> String {
     value.as_str().unwrap_or_default().trim().to_string()
 }
 
-fn list(value: &Value) -> impl Iterator<Item = &Value> {
+pub fn list(value: &Value) -> impl Iterator<Item = &Value> {
     value.as_array().into_iter().flatten()
 }
 
@@ -244,32 +302,63 @@ fn by_fans(manga: &Value) -> bool {
     })
 }
 
-/// Where the publisher shows it, and where its volumes are sold.
+/// An official site, and whether it has chapters. `read` is what the source says; shops and
+/// pages about a comic are known here.
+pub fn place(address: &str, language: &str, read: bool) -> Option<Place> {
+    let url = official(address)?;
+    let site = site(&url);
+    // Viz has its shop and its chapters on one site.
+    let chapters = site == "viz.com" && url.path().contains("/chapters/");
+    let kind = if SHOPS.contains(&site.as_str()) && !chapters {
+        "volumes"
+    } else if !read || TELLING.contains(&site.as_str()) {
+        "about"
+    } else {
+        "read"
+    };
+    Some(Place {
+        kind,
+        language: language.into(),
+        site,
+        url: url.into(),
+    })
+}
+
+/// Where the publisher shows it, and where its volumes are sold, as MangaDex has it.
 fn places(manga: &Value) -> Vec<Place> {
-    let links = &manga["attributes"]["links"];
+    let about = &manga["attributes"];
+    let (links, language) = (&about["links"], text(&about["originalLanguage"]));
     let store = match text(&links["bw"]) {
         path if path.is_empty() => path,
         path => format!("https://bookwalker.jp/{path}"),
     };
-    let mut found: Vec<Place> = Vec::new();
-    for (kind, address) in [
-        ("original", text(&links["raw"])),
-        ("english", text(&links["engtl"])),
-        ("volumes", store),
-        ("volumes", text(&links["ebj"])),
-        ("volumes", text(&links["amz"])),
-    ] {
-        if let Some(url) = official(&address)
-            && !found.iter().any(|place| place.url == url.as_str())
-        {
-            found.push(Place {
-                kind,
-                site: site(&url),
-                url: url.into(),
-            });
-        }
-    }
-    found
+    [
+        (text(&links["raw"]), language.as_str()),
+        (text(&links["engtl"]), "en"),
+        (store, "ja"),
+        (text(&links["ebj"]), "ja"),
+        (text(&links["amz"]), "ja"),
+    ]
+    .into_iter()
+    .filter_map(|(address, language)| place(&address, language, true))
+    .collect()
+}
+
+/// Sites with chapters first, those in the language it was written in before the others. A site
+/// is there once for each language and kind.
+fn in_order(places: Vec<Place>, original: &str) -> Vec<Place> {
+    let mut seen = HashSet::new();
+    let mut kept: Vec<Place> = places
+        .into_iter()
+        .filter(|p| seen.insert((p.kind, p.language.clone(), p.site.clone())))
+        .collect();
+    let kind = |p: &Place| {
+        ["read", "volumes", "about"]
+            .iter()
+            .position(|k| *k == p.kind)
+    };
+    kept.sort_by_key(|p| (kind(p), p.language != original, p.language != "en"));
+    kept
 }
 
 /// A chapter that is read on the site of its publisher.
@@ -347,6 +436,23 @@ fn article(found: &Value, title: &Title) -> Option<Summary> {
     })
 }
 
+/// The number AniList has for a comic of MangaDex.
+fn anilist_id(manga: &Value) -> Option<u64> {
+    manga["attributes"]["links"]["al"].as_str()?.parse().ok()
+}
+
+/// What MangaDex found, and then what only AniList has.
+fn together(dex: &[Value], media: &[Value]) -> Vec<Title> {
+    let known: HashSet<u64> = dex.iter().filter_map(anilist_id).collect();
+    let more = media
+        .iter()
+        .filter(|media| media["id"].as_u64().is_some_and(|id| !known.contains(&id)));
+    let dex = dex.iter().filter(|manga| !by_fans(manga));
+    dex.filter_map(title)
+        .chain(more.filter_map(anilist::title))
+        .collect()
+}
+
 impl Library {
     fn json(&self, address: &str, query: &[(&str, &str)]) -> Result<Value, Problem> {
         let mut url = web::address(address)?;
@@ -355,8 +461,8 @@ impl Library {
         serde_json::from_slice(&bytes).map_err(|_| Problem::new("feed"))
     }
 
-    fn titles_found(&self, words: &str) -> Result<Vec<Title>, Problem> {
-        let found = self.json(
+    fn mangadex_search(&self, words: &str) -> Result<Vec<Value>, Problem> {
+        let mut found = self.json(
             &format!("{API}/manga"),
             &[
                 ("title", words),
@@ -368,8 +474,26 @@ impl Library {
                 ("order[relevance]", "desc"),
             ],
         )?;
-        let comics = list(&found["data"]).filter(|manga| !by_fans(manga));
-        Ok(comics.filter_map(title).collect())
+        match found["data"].take() {
+            Value::Array(comics) => Ok(comics),
+            _ => Err(Problem::new("feed")),
+        }
+    }
+
+    /// Asks both at once. One of them is enough when the other does not answer.
+    fn titles_found(&self, words: &str) -> Result<Vec<Title>, Problem> {
+        let (dex, anilist) = thread::scope(|scope| {
+            let anilist = scope.spawn(|| self.anilist_search(words, FOUND));
+            let dex = self.mangadex_search(words);
+            (dex, anilist.join().unwrap_or(Err(Problem::new("feed"))))
+        });
+        match (dex, anilist) {
+            (Err(problem), Err(_)) => Err(problem),
+            (dex, anilist) => Ok(together(
+                &dex.unwrap_or_default(),
+                &anilist.unwrap_or_default(),
+            )),
+        }
     }
 
     /// Comics with this name.
@@ -433,29 +557,52 @@ impl Library {
         })
     }
 
+    fn about_mangadex(&self, id: &str, language: &str) -> Result<Value, Problem> {
+        let found = self.json(
+            &format!("{API}/manga/{id}"),
+            &[("includes[]", "author"), ("includes[]", "artist")],
+        )?;
+        let manga = &found["data"];
+        let about = title(manga).ok_or(Problem::new("feed"))?;
+        let (chapters, summary, more) = thread::scope(|scope| {
+            let summary = scope.spawn(|| self.summary(&about, language));
+            // Its sites are only missing when AniList does not answer.
+            let more = scope.spawn(|| self.anilist_media(anilist_id(manga)?).ok());
+            (
+                self.chapters_of(id),
+                summary.join().ok().flatten(),
+                more.join().ok().flatten(),
+            )
+        });
+        let mut all = places(manga);
+        all.extend(more.iter().flat_map(anilist::places));
+        let places = in_order(all, &about.language);
+        Ok(json!({
+            "title": about, "places": places, "chapters": chapters?, "summary": summary,
+        }))
+    }
+
+    fn about_anilist(&self, id: u64, language: &str) -> Result<Value, Problem> {
+        let media = self.anilist_media(id)?;
+        let about = anilist::title(&media).ok_or(Problem::new("feed"))?;
+        let places = in_order(anilist::places(&media), &about.language);
+        let summary = self.summary(&about, language);
+        Ok(json!({ "title": about, "places": places, "chapters": [], "summary": summary }))
+    }
+
     /// What there is to know about one of the comics found.
     pub(super) fn title(&self, id: &str, language: &str) -> Reply {
-        if id.is_empty() || !id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') {
+        let told = if let Some(own) = id.strip_prefix(anilist::OWN) {
+            let Ok(own) = own.parse() else {
+                return crate::route::refuse("Bad request");
+            };
+            self.about_anilist(own, language)
+        } else if !id.is_empty() && id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') {
+            self.about_mangadex(id, language)
+        } else {
             return crate::route::refuse("Bad request");
-        }
-        let look = || {
-            let found = self.json(
-                &format!("{API}/manga/{id}"),
-                &[("includes[]", "author"), ("includes[]", "artist")],
-            )?;
-            let manga = &found["data"];
-            let about = title(manga).ok_or(Problem::new("feed"))?;
-            let (chapters, summary) = thread::scope(|scope| {
-                let summary = scope.spawn(|| self.summary(&about, language));
-                (self.chapters_of(id), summary.join().ok().flatten())
-            });
-            Ok(json!({
-                "title": about, "places": places(manga), "chapters": chapters?, "summary": summary,
-            }))
         };
-        Ok(Answer::Json(
-            look().unwrap_or_else(|problem: Problem| json!(problem)),
-        ))
+        Ok(Answer::Json(told.unwrap_or_else(|problem| json!(problem))))
     }
 }
 
@@ -510,14 +657,14 @@ mod tests {
     fn only_addresses_of_publishers_are_passed_on() {
         let found: Vec<_> = places(&moon())
             .into_iter()
-            .map(|place| format!("{} {}", place.kind, place.url))
+            .map(|place| format!("{} {} {}", place.kind, place.language, place.url))
             .collect();
         assert_eq!(
             found,
             [
-                "original https://shonenjumpplus.com/episode/1",
-                "volumes https://bookwalker.jp/series/7/list",
-                "volumes https://www.amazon.co.jp/dp/B0",
+                "read ja https://shonenjumpplus.com/episode/1",
+                "volumes ja https://bookwalker.jp/series/7/list",
+                "volumes ja https://www.amazon.co.jp/dp/B0",
             ]
         );
         for no in [
@@ -532,6 +679,52 @@ mod tests {
             assert_eq!(official(no), None, "{no}");
         }
         assert!(official("https://mangaplus.shueisha.co.jp/viewer/1").is_some());
+    }
+
+    #[test]
+    fn sites_without_chapters_come_after_those_with_some() {
+        let all = [
+            ("https://www.shonenjump.com/j/rensai/1.html", "ja", true),
+            ("https://www.viz.com/moon", "en", true),
+            ("https://www.viz.com/shonenjump/chapters/moon", "en", true),
+            ("https://mangaplus.shueisha.co.jp/titles/2", "fr", true),
+            ("https://mangaplus.shueisha.co.jp/titles/1", "en", true),
+            ("https://shonenjumpplus.com/episode/1", "ja", true),
+            ("https://shonenjumpplus.com/episode/2", "ja", true),
+            ("https://ynjn.jp/title/1", "ja", false),
+        ];
+        let all = all
+            .iter()
+            .filter_map(|(url, code, read)| place(url, code, *read));
+        let told: Vec<_> = in_order(all.collect(), "ja")
+            .into_iter()
+            .map(|p| format!("{} {} {}", p.kind, p.language, p.url))
+            .collect();
+        assert_eq!(
+            told,
+            [
+                "read ja https://shonenjumpplus.com/episode/1",
+                "read en https://www.viz.com/shonenjump/chapters/moon",
+                "read en https://mangaplus.shueisha.co.jp/titles/1",
+                "read fr https://mangaplus.shueisha.co.jp/titles/2",
+                "volumes en https://www.viz.com/moon",
+                "about ja https://www.shonenjump.com/j/rensai/1.html",
+                "about ja https://ynjn.jp/title/1",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_comic_both_have_is_there_once() {
+        let mut dex = moon();
+        dex["attributes"]["links"]["al"] = json!("7");
+        let media = |id: u32, name: &str| json!({ "id": id, "title": { "romaji": name } });
+        let all = [media(7, "Tsuki"), media(8, "Hoshi")];
+        let names = |dex: &[Value]| -> Vec<String> {
+            together(dex, &all).into_iter().map(|t| t.title).collect()
+        };
+        assert_eq!(names(&[dex]), ["Moon Story", "Hoshi"]);
+        assert_eq!(names(&[]), ["Tsuki", "Hoshi"]);
     }
 
     #[test]
@@ -612,7 +805,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "asks api.mangadex.org and wikipedia.org"]
+    #[ignore = "asks api.mangadex.org, graphql.anilist.co and wikipedia.org"]
     fn a_known_comic_is_found_with_its_official_chapters() {
         let home = tempfile::tempdir().unwrap();
         let library = super::super::create(home.path(), 0);
@@ -628,6 +821,8 @@ mod tests {
         println!("{} {}", told["summary"], told["places"]);
         assert!(told["summary"]["url"].as_str().unwrap().contains("vi.wiki"));
         assert!(list(&told["chapters"]).any(|c| c["language"] == "vi"));
+        assert!(list(&told["places"]).any(|p| p["kind"] == "read" && p["language"] == "ja"));
         assert!(library.title("../x", "vi").is_err());
+        assert!(library.title("al-x", "vi").is_err());
     }
 }

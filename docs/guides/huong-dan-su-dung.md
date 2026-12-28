@@ -74,7 +74,9 @@ Phần **Giới thiệu truyện** hiện trước: các bộ có tên đó, kè
 
 Với bản gốc tiếng Nhật, Hàn hoặc Trung, bấm **Đọc và dịch**: app mở trang đó trong trình duyệt, **Đồng hành** tự nhận cửa sổ rồi dịch chữ ngay trên trang, kể cả khi bạn chuyển sang chương khác trong cùng cửa sổ. Nếu sau 30 giây chưa nhận ra, Đồng hành hiện danh sách cửa sổ để bạn chọn. Đồng hành không đọc được chữ tiếng Anh, nên các chương tiếng Anh chỉ có link.
 
-Thông tin và link lấy từ [MangaDex](https://mangadex.org), tóm tắt lấy từ Wikipedia (CC BY-SA 4.0). App chỉ hiện link của những nhà xuất bản và cửa hàng app biết. Có chương phải trả phí hoặc không mở được ở một số nước, và nhiều bộ chưa có link từng chương.
+Các trang chính thức có chương để đọc nằm trên cùng, kèm ngôn ngữ; trang chỉ bán tập hoặc giới thiệu truyện được ghi riêng bên dưới. Thông tin và link lấy từ [MangaDex](https://mangadex.org) và [AniList](https://anilist.co), tóm tắt lấy từ Wikipedia (CC BY-SA 4.0). App chỉ hiện link của những nhà xuất bản và cửa hàng app biết. Có chương phải trả phí hoặc không mở được ở một số nước, và nhiều bộ chưa có link từng chương.
+
+**Tìm trên Google** mở kết quả Google cho tên truyện trong trình duyệt của bạn. Google hiện mọi trang nó biết; app không kiểm tra các trang đó. Chọn một trang rồi bật **Đồng hành** để dịch chữ trên cửa sổ đó.
 
 Bên dưới, mỗi nguồn hiện các bộ tìm được; bấm vào một bộ để xem có bao nhiêu chương. Ở từng chương:
 
@@ -87,7 +89,7 @@ Các nguồn gồm:
 - Danh mục OPDS bạn thêm bằng **Thêm nguồn…**: máy chủ Komga, Kavita, Calibre của bạn, hoặc địa chỉ OPDS 1.2 khác. Tên và mật khẩu được Windows mã hóa trên máy này và chỉ gửi tới đúng máy chủ đó.
 - **Tải từ link…** nhận link dẫn thẳng tới tệp CBZ, ZIP hoặc PDF.
 
-App không lấy ảnh ra từ trang web, nên địa chỉ của trang đọc truyện không dùng được ở đây. Tệp CBR, RAR và EPUB chưa mở được. Mỗi tệp tối đa 384 MB. Tên bạn tìm chỉ gửi tới MangaDex và các nguồn đang tìm; khi bạn mở một bộ, app hỏi MangaDex và Wikipedia về bộ đó. App chỉ gửi khi bạn bấm Enter hoặc mở **Tìm trên mạng**. Chọn một nguồn ở ô bên cạnh để chỉ tìm trong nguồn đó. Hãy tải những truyện bạn có quyền dùng.
+App không lấy ảnh ra từ trang web, nên địa chỉ của trang đọc truyện không dùng được ở đây. Tệp CBR, RAR và EPUB chưa mở được. Mỗi tệp tối đa 384 MB. Tên bạn tìm chỉ gửi tới MangaDex, AniList và các nguồn đang tìm; khi bạn mở một bộ, app hỏi MangaDex, AniList và Wikipedia về bộ đó. App chỉ gửi khi bạn bấm Enter hoặc mở **Tìm trên mạng**. Chọn một nguồn ở ô bên cạnh để chỉ tìm trong nguồn đó. Hãy tải những truyện bạn có quyền dùng.
 
 **Studio nhiều chương:** Mở **Theo lô** để thêm CBZ/ZIP hoặc thư mục chương, xử lý lần lượt, tạm dừng/thử lại và xuất PNG, CBZ, PDF hoặc PSD theo chương. Khi một trang bị lỗi, chương đó ghi rõ trang nào và lý do; thử lại sẽ làm tiếp từ trang ấy, còn bỏ qua chương thì các trang đã xong vẫn lưu được. PNG và PSD được lưu thành thư mục, mỗi trang một tệp; có nhiều chương thì mỗi chương một thư mục con. PDF và CBZ là một tệp cho mỗi chương. **Lưu vào Tải xuống** đặt kết quả trong Tải xuống, **Chọn nơi lưu…** đặt ở nơi bạn chọn. Mỗi chương lưu thành CBZ tối đa 512 MiB. Hàng đợi chỉ giữ khi app đang mở, nên lưu kết quả trước khi đóng; bản nháp tự lưu dùng cho dự án đang chỉnh. Dùng **Kiểm tra bản dịch** để rà soát toàn bộ trang của dự án trước khi xuất. Cảnh báo giúp tìm chữ chưa dịch, vùng thiếu hoặc tràn khung và thuật ngữ không nhất quán, không thay việc đọc soát.
 

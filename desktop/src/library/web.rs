@@ -110,12 +110,37 @@ pub fn fetch(
         // ureq does not send it on to another address after a redirect.
         request = request.header("Authorization", format!("Basic {word}"));
     }
+    receive(url, limit, into, progress, move || request.call())
+}
+
+/// Sends a question in JSON and writes the answer to `into`.
+pub fn ask(
+    agent: &ureq::Agent,
+    url: &Url,
+    question: String,
+    limit: u64,
+    into: &mut dyn Write,
+) -> Result<Answer, Problem> {
+    let request = agent.post(url.as_str());
+    let request = request.header("Content-Type", "application/json");
+    receive(url, limit, into, &mut |_, _| true, move || {
+        request.send(question)
+    })
+}
+
+fn receive(
+    url: &Url,
+    limit: u64,
+    into: &mut dyn Write,
+    progress: &mut dyn FnMut(u64, u64) -> bool,
+    call: impl FnOnce() -> Result<ureq::http::Response<ureq::Body>, ureq::Error> + Send + 'static,
+) -> Result<Answer, Problem> {
     // Read on a thread of its own: the client has no limit for a connection
     // that is open and silent, and the user may cancel.
     let (answer, answered) = mpsc::channel();
     let (body, chunks) = mpsc::sync_channel::<io::Result<Vec<u8>>>(4);
     thread::spawn(move || {
-        let response = match request.call() {
+        let response = match call() {
             Ok(response) => response,
             Err(error) => {
                 let _ = answer.send(Err(match error {

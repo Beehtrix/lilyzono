@@ -15,6 +15,13 @@ const languageName = (code: string): string => {
 const outside = (address: string, ...inside: Array<Node | string>): HTMLAnchorElement =>
   make('a', { href: address, target: '_blank', rel: 'noopener noreferrer' }, ...inside);
 
+/** Every site there is, in the user's browser. The app does not see what Google finds. */
+const onGoogle = (words: string, label: string): HTMLAnchorElement => {
+  const link = outside(`https://www.google.com/search?${new URLSearchParams({ q: words })}`, label);
+  link.className = 'btn btn-secondary';
+  return link;
+};
+
 /** Languages the companion reads. */
 const readable = (language: string): boolean => /^(ja|ko|zh)\b/.test(language);
 
@@ -70,7 +77,8 @@ export function createLibraryAbout(changed: () => void) {
 
   function results(): HTMLElement {
     const heading = make('div', { className: 'studio-library-bar' }, make('h3', { textContent: t('dyn.library.about', 'Giới thiệu truyện') }),
-      make('small', {}, tf('dyn.library.factsFrom', 'Thông tin từ {source}', { source: 'MangaDex' })));
+      make('small', {}, tf('dyn.library.factsFrom', 'Thông tin từ {source}', { source: 'MangaDex, AniList' })),
+      onGoogle(`${words} chapter`, t('dyn.library.google', 'Tìm trên Google')));
     const body = problem ? make('p', { textContent: problem })
       : !found ? make('p', { textContent: t('dyn.library.searching', 'Đang tìm…') })
         : !found.length ? make('p', { textContent: t('dyn.library.noMatch', 'Không có kết quả.') })
@@ -103,10 +111,11 @@ export function createLibraryAbout(changed: () => void) {
   }
 
   /** Reading on the publisher's own site goes well with the companion, which translates on the screen. */
-  function companionHint({ title, places }: WebTitleAbout): HTMLElement {
-    const original = places.find(place => place.kind === 'original');
-    if (original && readable(title.language)) {
-      const read = readAndTranslate(original.url, title.language);
+  function companionHint({ places }: WebTitleAbout): HTMLElement {
+    // The language it was written in comes first.
+    const original = places.find(place => place.kind === 'read' && readable(place.language));
+    if (original) {
+      const read = readAndTranslate(original.url, original.language);
       read.id = 'studio-library-read';
       return make('div', { className: 'studio-library-bar studio-library-hint' }, make('p', {
         textContent: tf('dyn.library.readHint', 'Mở bản gốc ở {site} bằng trình duyệt của bạn. Chọn chương ở đó, Đồng hành dịch chữ ngay trên trang.', { site: original.site }),
@@ -132,22 +141,33 @@ export function createLibraryAbout(changed: () => void) {
       parts.push(make('p', { className: 'studio-library-summary' }, `${about.summary.text} `,
         outside(about.summary.url, 'Wikipedia'), ', ', outside('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0')));
     }
-    if (about.places.length) {
-      const kinds = {
-        original: t('dyn.library.original', 'Bản gốc'), english: t('dyn.library.english', 'Bản tiếng Anh'), volumes: t('dyn.library.volumes', 'Mua tập'),
-      };
-      parts.push(make('div', { className: 'studio-library-places' }, ...about.places.map(place => {
-        const link = outside(place.url, `${kinds[place.kind]} · ${place.site}`);
+    const reads = about.places.filter(place => place.kind === 'read');
+    const others = about.places.filter(place => place.kind !== 'read');
+    const named = (place: WebTitleAbout['places'][number]) => [place.language && languageName(place.language), place.site].filter(Boolean).join(' · ');
+    if (reads.length) {
+      parts.push(make('h3', { textContent: t('dyn.library.haveChapters', 'Trang có chương để đọc') }));
+      parts.push(make('div', { className: 'studio-library-places' }, ...reads.map(place => {
+        const link = outside(place.url, named(place));
         link.className = 'btn btn-secondary';
         return link;
       })));
+    } else if (!about.chapters.length) {
+      parts.push(make('p', { textContent: t('dyn.library.noOfficial', 'Chưa tìm thấy trang chính thức có chương để đọc.') }));
     }
-    if (about.places.length || about.chapters.length) parts.push(companionHint(about));
+    parts.push(companionHint(about));
+    const { title: name, original } = about.title;
+    parts.push(make('div', { className: 'studio-library-bar studio-library-google' },
+      onGoogle(`${name} chapter`, t('dyn.library.google', 'Tìm trên Google')),
+      ...(original ? [onGoogle(original, t('dyn.library.googleOriginal', 'Tìm tên gốc trên Google'))] : []),
+      make('small', { textContent: t('dyn.library.googleNote', 'Google hiện mọi trang nó biết, app không kiểm tra các trang đó.') })));
+    if (others.length) {
+      const kinds = { volumes: t('dyn.library.volumes', 'Mua tập'), about: t('dyn.library.telling', 'Giới thiệu') };
+      parts.push(make('p', { className: 'studio-library-others' }, make('small', {},
+        `${t('dyn.library.withoutChapters', 'Trang không có chương:')} `,
+        ...others.flatMap((place, i) => [i ? ', ' : '', outside(place.url, `${place.site} (${kinds[place.kind as keyof typeof kinds]})`)]))));
+    }
     if (!about.chapters.length) {
-      parts.push(make('p', {
-        textContent: about.places.length ? t('dyn.library.noChapters', 'Chưa có link tới từng chương. Hãy chọn chương trên trang chính thức.')
-          : t('dyn.library.noOfficial', 'Chưa tìm thấy trang chính thức của bộ này.'),
-      }));
+      if (reads.length) parts.push(make('p', { textContent: t('dyn.library.noChapters', 'Chưa có link tới từng chương. Hãy chọn chương trên trang chính thức.') }));
       return parts;
     }
     const select = make('select', { id: 'studio-library-language' }, ...[...new Set(about.chapters.map(chapter => chapter.language))]
@@ -167,7 +187,7 @@ export function createLibraryAbout(changed: () => void) {
       return make('li', {}, make('label', {}, make('span', { textContent: name }), make('small', { textContent: chapter.site })), ...(readable(chapter.language) ? [readAndTranslate(chapter.url, chapter.language)] : []), link);
     })));
     parts.push(make('p', {}, make('small', {
-      textContent: t('dyn.library.linkNote', 'Link từ MangaDex, chỉ hiện trang của nhà xuất bản. Có chương phải trả phí hoặc không mở được ở một số nước.'),
+      textContent: t('dyn.library.linkNote', 'Link từ MangaDex và AniList, chỉ hiện trang chính thức. Có chương phải trả phí hoặc không mở được ở một số nước.'),
     })));
     return parts;
   }

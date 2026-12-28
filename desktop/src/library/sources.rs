@@ -138,7 +138,7 @@ fn at_home(url: &Url) -> bool {
 }
 
 impl Library {
-    fn agent(&self) -> &ureq::Agent {
+    pub(super) fn agent(&self) -> &ureq::Agent {
         self.web.agent.get_or_init(web::agent)
     }
 
