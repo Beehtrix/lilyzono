@@ -922,6 +922,25 @@ for (const [stage, method] of [['full', 'append'], ['detect', 'appendDetect'], [
   });
 }
 
+test('Ultra does pages of the fast mode again, and the fast mode keeps those of Ultra', async () => {
+  const { app, fields } = loadFrontend({ Worker: mockTranslationWorker(() => []), URL });
+  const files = ['1.png', '2.png'].map(name => new File(['image'], name, { type: 'image/png' }));
+  Object.assign(app.editorState, { files, translationMode: 'local' });
+  const append = app.uploadTypeset.append;
+  const done = [];
+  app.uploadTypeset.append = (file, settings, ...rest) => {
+    done.push([file.name, settings.cleanupStrategy === 'fast']);
+    return append(file, settings, ...rest);
+  };
+  fields.set('speed-fast', { checked: true });
+  await app.runEditorProcess({ stage: 'full', pageIndices: [0] });
+  fields.get('speed-fast').checked = false;
+  await app.runEditorProcess({ stage: 'full' });
+  fields.get('speed-fast').checked = true;
+  await app.runEditorProcess({ stage: 'full' });
+  assert.deepEqual(done, [['1.png', true], ['1.png', false], ['2.png', false]]);
+});
+
 test('a page that fails does not hold up the others, and two in a row end the run', async () => {
   const { app, fields } = loadFrontend({ URL: { createObjectURL: file => `blob:${file.name}`, revokeObjectURL() {} } });
   const files = ['1.png', '2.png', '3.png', '4.png', '5.png'].map(name => new File(['image'], name, { type: 'image/png' }));

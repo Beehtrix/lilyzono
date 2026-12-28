@@ -1,3 +1,4 @@
+import { FAST } from '../cleanup/cleanup-version.js';
 import type { DialogueEntry, PageState } from '../types/domain.js';
 import { QualityJsonOp, type WasmPositionEntry } from '../types/wasm-quality.js';
 import { pageJson, requireEditorCore } from '../core/wasm.js';
@@ -110,9 +111,11 @@ export function hasVisibleTranslation(entries: PageQualitySnapshot['entries']): 
   });
 }
 
-export type LayoutSettings = Pick<PageState, 'readingOrder' | 'sfxMode' | 'sourceLang'>;
+export type LayoutSettings = Pick<PageState, 'readingOrder' | 'sfxMode' | 'sourceLang' | 'cleanupStrategy'>;
 
 export function matchesLayoutSettings(page: LayoutSettings, current: LayoutSettings): boolean {
+  // Work of the fast mode does not stand in for Ultra. The other way round it is good enough.
+  if (page.cleanupStrategy === FAST && current.cleanupStrategy && current.cleanupStrategy !== FAST) return false;
   return (page.readingOrder ?? 'rtl') === (current.readingOrder ?? 'rtl') &&
     (page.sfxMode ?? 'remove') === (current.sfxMode ?? 'remove') &&
     (page.sourceLang ?? 'ja') === (current.sourceLang ?? 'ja');

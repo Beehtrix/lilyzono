@@ -53,7 +53,7 @@ function mirrorDocumentTitle(): void {
 function describeCleanupModes(): void {
   const note = maybeById('cleanup-note');
   if (!note) return;
-  const [key, vi] = ['appShell.cleanupNote', 'Không có NVIDIA, app vẫn chạy bình thường. Card chỉ góp phần tăng tốc độ xử lý, không thay đổi chất lượng. Quét và xóa chữ một trang mất khoảng 10 giây khi có NVIDIA (đo trên RTX 4060) và khoảng 35 giây khi không có. Trang đầu sau khi mở app lâu hơn.'] as const;
+  const [key, vi] = ['appShell.cleanupNote', 'Không có NVIDIA, app vẫn chạy bình thường. Card chỉ góp phần tăng tốc độ xử lý, không thay đổi chất lượng. Một trang mất khoảng 4 giây khi có NVIDIA (đo trên RTX 4060) và khoảng 20 giây khi không có. Trang đầu sau khi mở app lâu hơn.'] as const;
   note.dataset.i18n = key;
   note.dataset.i18nVi = vi;
   note.textContent = t(key, vi);

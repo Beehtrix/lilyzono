@@ -79,6 +79,34 @@ pub extern "C" fn live_paper(w: usize, h: usize, l: usize, t: usize, r: usize, b
     })
 }
 
+thread_local! {
+    static PATCH: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+}
+
+/// What covers the text in this box of the picture in `prepare_rgba`: left, top, right and bottom
+/// as 32-bit numbers, the pixels, and as many again that are white where one is painted.
+/// Its length, or 0 when nothing is painted.
+#[unsafe(no_mangle)]
+pub extern "C" fn paper_patch(w: usize, h: usize, l: usize, t: usize, r: usize, b: usize) -> usize {
+    let found = with_rgba_and_mask_mut(|page, _| {
+        lilyzono_pipeline::window_frames::live::patch(page, w, h, [l, t, r, b])
+    });
+    PATCH.with_borrow_mut(|out| {
+        out.clear();
+        if let Some((bounds, pixels)) = found {
+            out.extend(bounds.iter().flat_map(|&at| (at as u32).to_le_bytes()));
+            out.extend_from_slice(&pixels);
+            out.extend(pixels.as_chunks::<4>().0.iter().flat_map(|p| [p[3]; 4]));
+        }
+        out.len()
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn paper_patch_output() -> *const u8 {
+    PATCH.with_borrow(|out| out.as_ptr())
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn cleanup_balloon(
     w: usize,

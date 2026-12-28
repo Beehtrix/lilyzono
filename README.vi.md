@@ -87,7 +87,7 @@ Cách dùng từng phần có trong [hướng dẫn sử dụng](docs/guides/huo
 
 **App làm đúng đến đâu?** Trên [các trang vẽ sẵn để đo](tests/page-quality/README.md), app tìm và xóa đủ 22 dòng thoại trong bóng, đọc đúng 98% số chữ. Chữ nằm trên hình vẽ đọc đúng 82%, còn chữ hiệu ứng chỉ 33%, nên hãy xem lại phần này.
 
-**Nhanh đến đâu?** Trên laptop RTX 4060, quét, xóa và dàn chữ một trang như trong đoạn hình động mất khoảng 10 giây, hoặc 35 giây khi tắt card đồ họa. Số này đo ở bản 0.9.3, không tính thời gian dịch.
+**Nhanh đến đâu?** Studio có hai tốc độ. Trên laptop RTX 4060, một trang 800 × 1149 mất khoảng 4 giây với **Xử lý Ultra** (vẽ lại nền) và khoảng 1 giây với **Xử lý siêu tốc** (phủ màu nền lên chữ). Khi tắt card đồ họa là khoảng 20 và 1 giây. Số này không tính thời gian dịch.
 
 <sub>Đoạn hình động dùng trang truyện trong bảng, lời Việt cũng nhập tay, và đã cắt thời gian chờ. Đoạn hình động và ảnh đã xóa chữ làm bằng bản sau v0.9.9 với font đi kèm app; ảnh dàn chữ làm bằng app 0.9.4 với font cài trên máy.</sub>
 

@@ -46,7 +46,8 @@ import { completedStages, editorIssuePositions, hasVisibleTranslation, matchesLa
 import { captureSeriesStyle, type SeriesStylePreset } from '../quality/quality-presets.js';
 import { setupRoomEditor } from './room-editor.js';
 import { hasBlockGeometry, blockGeometry, commitScene, composeScene, emptyScene, identifyBlocks, replaceScene, sceneBlock, sceneRenderKey, travelScene, writableEntries } from '../project/image-scene.js';
-import { cleanupLayoutDetector, defaultCleanupStrategy, LIGHT_CLEANUP } from '../cleanup/cleanup-version.js';
+import { cleanupLayoutDetector, defaultCleanupStrategy, FAST, LIGHT_CLEANUP, runsOnProcessor } from '../cleanup/cleanup-version.js';
+import { paperPatches } from '../cleanup/paper-patches.js';
 import { insertInReadingOrder, keepOwnBoxes } from '../cleanup/probes.js';
 import { editorCore } from '../core/wasm.js';
 
@@ -67,10 +68,11 @@ async function prepareImageScene(page: PageState, input: DialogueEntry[], progre
     mask: entry.layoutMask, status: 'detected' as const })), 'Mask Koharu Layout HighRes');
   const missing = writableEntries(scene, entries).filter(entry => {
     const block = sceneBlock(scene, entry);
-    return (!entry.manual || entry.polygon) && (!block || (page.cleanKey === undefined && !hasBlockGeometry(block, entry)));
+    // The fast mode finds no letters by itself, only in an area the user has drawn.
+    return (entry.polygon || (!entry.manual && page.cleanupStrategy !== FAST)) && (!block || (page.cleanKey === undefined && !hasBlockGeometry(block, entry)));
   });
   if (detect && missing.length) {
-    const blocks = await runSceneStage('detect', { image: page.image, entries, scene, ids: missing.map(entry => entry.id!), cpuOnly: page.cleanupStrategy === 'medium' }, progress);
+    const blocks = await runSceneStage('detect', { image: page.image, entries, scene, ids: missing.map(entry => entry.id!), cpuOnly: runsOnProcessor(page.cleanupStrategy) }, progress);
     scene = commitScene(scene, blocks, 'Tách mask');
   }
   page.scene = scene;
@@ -251,23 +253,31 @@ async function updatePage(
   reviewStartedAt?: number,
 ): Promise<void> {
   await editorCore();
-  if (page.scene || page.cleanupStrategy === 'koharu' || page.cleanupStrategy === 'medium') {
+  if (page.scene || page.cleanupStrategy === 'koharu' || page.cleanupStrategy === 'medium' || page.cleanupStrategy === FAST) {
     const keepEffects = page.sfxMode === 'keep' && page.cleanupMode !== 'typeset';
     if (keepEffects) entries = entries.filter(entry => entry.kind !== 'free_text' || entry.manual || entry.polygon);
     const automatic = page.cleanKey === undefined && page.cleanupMode !== 'typeset';
     const highres = entries.some(entry => entry.layoutModel === 'koharu-highres');
-    entries = await prepareImageScene(page, entries, progress, !automatic || highres);
+    const fast = automatic && page.cleanupStrategy === FAST;
+    entries = await prepareImageScene(page, entries, progress, !automatic || (highres && !fast));
     let scene = page.scene!;
     // Native HighRes masks are already fitted. Older projects still use the
     // safe pipeline; typography edits only compose the resulting saved patches.
-    if (automatic && !scene.base && highres) {
+    if (fast && !scene.base) {
+      const plan = redrawPlan(entries, page.cleanupMode, false, keepEffects);
+      const chosen = plan.indices.flatMap((index, at) => sceneBlock(scene, entries[index])?.locked ? [] : [{ entry: entries[index], region: plan.regions[at] }]);
+      const patches = await paperPatches(page.image, chosen.map(({ region }) => region));
+      scene = commitScene(scene, chosen.map(({ entry }, index) => ({
+        id: entry.id!, geometry: blockGeometry(entry), ...patches[index], status: patches[index] ? 'cleaned' as const : 'needs-mask' as const,
+      })), 'Phủ nền siêu tốc');
+    } else if (automatic && !scene.base && highres) {
       const plan = redrawPlan(entries, page.cleanupMode, !keepEffects && page.ocr === true && !page.cleanupMode, keepEffects);
       const ids = plan.indices.flatMap(index => {
         const entry = entries[index], block = sceneBlock(scene, entry);
         return block?.mask && !block.locked && hasBlockGeometry(block, entry) ? [entry.id!] : [];
       });
       if (ids.length) {
-        const blocks = await runSceneStage('inpaint', { image: page.image, entries, scene, ids, keepScreentone: page.keepScreentone, cpuOnly: page.cleanupStrategy === 'medium' }, progress);
+        const blocks = await runSceneStage('inpaint', { image: page.image, entries, scene, ids, keepScreentone: page.keepScreentone, cpuOnly: runsOnProcessor(page.cleanupStrategy) }, progress);
         scene = commitScene(scene, blocks, 'Làm sạch mask HighRes');
       }
     } else if (automatic && !scene.base && (entries.length || page.cleanupStrategy === LIGHT_CLEANUP.strategy)) {
@@ -817,7 +827,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
         invoke(text, `scene_${stage}`, async (ids, scene) => {
           if (!writableEntries(scene, panel.entries, ids).length) throw new Error('Các vùng đã chọn đang khóa.');
           const before = panel.entries;
-          const blocks = await runSceneStage(stage, { image: page.image, entries: before, scene, ids, keepScreentone: page.keepScreentone, cpuOnly: page.cleanupStrategy === 'medium' }, thinkingProgress(notify));
+          const blocks = await runSceneStage(stage, { image: page.image, entries: before, scene, ids, keepScreentone: page.keepScreentone, cpuOnly: runsOnProcessor(page.cleanupStrategy) }, thinkingProgress(notify));
           if (panel.entries !== before) throw new Error('Vùng chữ đã thay đổi. Hãy chạy lại thao tác.');
           await publish(scene, commitScene(scene, blocks, text));
         });
@@ -861,7 +871,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
         if (scene.blocks.some(block => block.locked)) throw new Error('Mở khóa các vùng trước khi thay nền gộp cũ.');
         const before = panel.entries;
         const ids = before.filter(item => sceneBlock(scene, item)?.mask).map(item => item.id!);
-        const blocks = await runSceneStage('inpaint', { image: page.image, entries: before, scene, ids, keepScreentone: page.keepScreentone, cpuOnly: page.cleanupStrategy === 'medium' }, thinkingProgress(notify));
+        const blocks = await runSceneStage('inpaint', { image: page.image, entries: before, scene, ids, keepScreentone: page.keepScreentone, cpuOnly: runsOnProcessor(page.cleanupStrategy) }, thinkingProgress(notify));
         if (panel.entries !== before) throw new Error('Trang đã thay đổi. Hãy chạy lại thao tác.');
         await publish(scene, { ...commitScene(scene, blocks, 'Tạo lại nền theo khối'), base: undefined });
       });
@@ -1215,7 +1225,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
           baseClean: page.clean,
           keepScreentone: page.keepScreentone,
           patchOnly: !!page.scene,
-          cpuOnly: page.cleanupStrategy === 'medium',
+          cpuOnly: runsOnProcessor(page.cleanupStrategy),
         });
         cleanHistory.push({ clean: page.clean, baseClean: page.baseClean, scene: page.scene });
         if (cleanHistory.length > 10) cleanHistory.shift();
@@ -1760,8 +1770,8 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
         await page.flush?.();
         const found = page.entries.filter(entry => !entry.manual);
         // A page whose detected boxes were all removed, or that has no text, was scanned all the same.
-        const scanned = found.length ? found.some(entry => entry.layoutModel === 'koharu-highres')
-          : !cleanupLayoutDetector(page.cleanupStrategy) && page.completedStages?.some(stage => stage !== 'typeset');
+        const scanned = found.length ? page.cleanupStrategy === FAST || found.some(entry => entry.layoutModel === 'koharu-highres')
+          : page.cleanupStrategy !== LIGHT_CLEANUP.strategy && page.completedStages?.some(stage => stage !== 'typeset');
         if (page.scene && !page.scene.base && scanned && matchesLayoutSettings(page, settings)) {
           drafts.set(page.image, {
             entries: page.entries,
@@ -1795,9 +1805,10 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
     ) {
       const gen = sessionGeneration;
       const layoutDetector = cleanupLayoutDetector(cleanupStrategy);
-      const draft = layoutDetector ? undefined : scanned;
+      const draft = cleanupStrategy === LIGHT_CLEANUP.strategy ? undefined : scanned;
+      const fast = cleanupStrategy === FAST;
       const reviewStartedAt =
-        sfxMode === 'keep' || (sourceLang && sourceLang !== 'ja') ? undefined : Date.now();
+        fast || sfxMode === 'keep' || (sourceLang && sourceLang !== 'ja') ? undefined : Date.now();
       const page: PageState = {
         image,
         clean: null,
@@ -1813,19 +1824,20 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
         scene: draft?.scene,
         unplaced: draft?.unplaced,
         script: draft?.script,
-        ocr: draft?.ocr,
+        ocr: draft ? draft.ocr : fast || undefined,
         ...(pageIndex !== undefined ? { index: pageIndex } : {}),
         font: draft?.font || 'Arial',
       };
       const detected: DetectedLayoutEntry[] = draft?.entries ?? await detectLayout(
         image,
         readingOrder !== 'ltr',
-        false,
+        // Reading tells speech from sound effects there, and the next step has the text already.
+        fast,
         progress,
         reviewStartedAt,
         sfxMode,
         sourceLang,
-        { prepareCleanup: !layoutDetector, cpuOnly: cleanupStrategy === 'medium', detector: layoutDetector },
+        { prepareCleanup: !layoutDetector, cpuOnly: runsOnProcessor(cleanupStrategy), detector: layoutDetector },
       );
       if (gen !== sessionGeneration) return;
       page.blank = draft ? draft.blank : !detected.length;
@@ -1904,9 +1916,9 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
       progress(t('dyn.process.prepDetect', 'Đang quét bóng thoại & đọc chữ…'));
       // After Clean text only the reading is missing: text that was typed or read box by box stays.
       // The user's own boxes join below.
-      const known = layoutDetector ? undefined : scanned;
+      const known = cleanupStrategy === LIGHT_CLEANUP.strategy ? undefined : scanned;
       const regions = known?.entries.filter(entry => !entry.manual) ?? await detectLayout(image, readingOrder !== 'ltr', Boolean(layoutDetector), progress,
-        undefined, sfxMode, effectiveSourceLang, { cpuOnly: cleanupStrategy === 'medium', detector: layoutDetector });
+        undefined, sfxMode, effectiveSourceLang, { cpuOnly: runsOnProcessor(cleanupStrategy), detector: layoutDetector });
       if (gen !== sessionGeneration) return;
       const page: PageState = {
         image,
@@ -1927,7 +1939,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
       };
       page.entries = await prepareImageScene(page, page.entries, progress, !layoutDetector);
       if (gen !== sessionGeneration) return;
-      if (!layoutDetector) {
+      if (!layoutDetector || (known && !known.ocr)) {
         page.entries = await readUnread(page, page.entries, progress);
         if (gen !== sessionGeneration) return;
       }
@@ -2026,10 +2038,11 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
         page.recognized = scanned.ocr || unneeded ? regions : await readUnread(page, regions, progress);
         if (gen !== sessionGeneration) return;
       } else if (cleanupStrategy !== 'safe' && (!provider || scanFirst) && !apiKeyConfig && !page.recognized) {
-        const layout = await detectLayout(image, readingOrder !== 'ltr', false, progress, undefined, sfxMode, effectiveSourceLang, { cpuOnly: cleanupStrategy === 'medium' });
+        const layout = await detectLayout(image, readingOrder !== 'ltr', Boolean(layoutDetector), progress, undefined, sfxMode, effectiveSourceLang,
+          { cpuOnly: runsOnProcessor(cleanupStrategy), detector: layoutDetector });
         if (gen !== sessionGeneration) return;
         page.recognized = await prepareImageScene(page, layout.map(region => ({ ...region, translation: '' })), progress, false);
-        const found = await readUnread(page, page.recognized as DialogueEntry[], progress);
+        const found = layoutDetector ? page.recognized : await readUnread(page, page.recognized as DialogueEntry[], progress);
         if (gen !== sessionGeneration) return;
         page.recognized = withOwnText(found);
       }
@@ -2058,7 +2071,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
               undefined,
               sfxMode,
               effectiveSourceLang,
-              { cpuOnly: cleanupStrategy === 'medium', detector: layoutDetector },
+              { cpuOnly: runsOnProcessor(cleanupStrategy), detector: layoutDetector },
             );
           }
           if (gen !== sessionGeneration) return;
@@ -2103,7 +2116,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
               undefined,
               sfxMode,
               effectiveSourceLang,
-              cleanupStrategy === 'medium',
+              runsOnProcessor(cleanupStrategy),
               layoutDetector,
             );
           }
@@ -2124,7 +2137,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
       } else if (!page.recognized) {
         progress('Đang chuẩn bị nhận diện và OCR…');
         const reviewAt =
-          sfxMode === 'keep' || effectiveSourceLang !== 'ja' ? undefined : Date.now();
+          cleanupStrategy === FAST || sfxMode === 'keep' || effectiveSourceLang !== 'ja' ? undefined : Date.now();
         page.recognized = await readJapaneseLayout(
           image,
           progress,
@@ -2132,7 +2145,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
           reviewAt,
           sfxMode,
           effectiveSourceLang,
-          cleanupStrategy === 'medium',
+          runsOnProcessor(cleanupStrategy),
           layoutDetector,
         );
         page.recognized = withOwnText(page.recognized);

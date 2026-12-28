@@ -503,7 +503,7 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
     await waitFor(() => cdp.evaluate(`window.diveTest.ended === 'closed'`), 'Escape closes LilyDive');
     assert.match(await cdp.evaluate(`window.diveTest.screens.at(-1)`), /list "Dịch sang" = "Tiếng Việt"; options: Tiếng Việt \| Tiếng Anh/);
     const seen = await cdp.evaluate(`window.diveTest.screens.join('\\n')`);
-    assert.deepEqual(seen.match(/.*(?:secret-test-key|Giao cho|Ollama|LilyDive|Đồng hành).*/g), null, 'Secrets, other windows, Agent and LilyDive itself must never be listed');
+    assert.deepEqual(seen.match(/.*(?:secret-test-key|Giao cho|Ollama|LilyDive|"Đồng hành).*/g), null, 'Secrets, other windows, Agent and LilyDive itself must never be listed');
     assert.equal(await cdp.evaluate(`!!document.querySelector('.lily-dive')`), false, 'The bar must go away with LilyDive');
     await cdp.evaluate(`document.querySelector('#desk-menus details[open] summary')?.click(); void window.diveTest.restore();
       Object.assign(document.getElementById('api-key'), { type: 'password', value: '' })`);
@@ -956,6 +956,14 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
       document.getElementById('settings-cleanup-tab').click();
       await settle();
       const cleanupSettings = visible('cleanup-strategy') && visible('sfx-mode') && !visible('settings-api-panel');
+      // The cleaning mode belongs to Ultra, which is chosen first.
+      const speed = () => [document.getElementById('speed-fast').checked, document.getElementById('speed-ultra').checked, strategy.disabled, visible('cleanup-locked'), visible('cleanup-note')];
+      const speeds = [speed()];
+      for (const id of ['speed-fast', 'speed-ultra']) {
+        document.getElementById(id).click();
+        await settle();
+        speeds.push(speed(), localStorage.getItem('lilyzono.processing.speed'));
+      }
       document.getElementById('settings-api-tab').click();
       await settle();
       const keySettings = visible('source-lang') && !visible('cleanup-strategy');
@@ -1337,7 +1345,7 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
         sizeAfterStep,
         sizeAfterAuto,
         presetQuickFont,
-        settingsTabs, cleanupSettings, keySettings,
+        settingsTabs, cleanupSettings, speeds, keySettings,
         maskBarVisible,
         disabledInitially,
         hasMaskAfterPaint,
@@ -1387,6 +1395,11 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
     assert.equal(koharuStudio.presetQuickFont, 'Bangers');
     assert.deepEqual(koharuStudio.settingsTabs, ['settings-api-tab', 'settings-cleanup-tab']);
     assert.equal(koharuStudio.cleanupSettings, true);
+    assert.deepEqual(koharuStudio.speeds, [
+      [false, true, false, false, true],
+      [true, false, true, true, false], 'fast',
+      [false, true, false, false, true], 'ultra',
+    ]);
     assert.equal(koharuStudio.keySettings, true);
     assert.equal(koharuStudio.maskBarVisible, true);
     assert.equal(koharuStudio.disabledInitially, true);

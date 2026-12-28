@@ -1,7 +1,7 @@
 import { completedStages, matchesLayoutSettings } from '../quality/quality-check.js';
 import { editorCore } from '../core/wasm.js';
 import { localize, t, tf } from '../i18n.js';
-import { cleanupLayoutDetector } from '../cleanup/cleanup-version.js';
+import { cleanupLayoutDetector, FAST, runsOnProcessor } from '../cleanup/cleanup-version.js';
 import { googleProvider, readScript, scriptProvider, translateGoogleText } from '../translation/providers.js';
 import { writeProject } from '../project/project.js';
 import { download, type TypesetSession } from './session.js';
@@ -39,6 +39,7 @@ import {
   parseLocalModel,
   readApiKeyConfigFromDom,
   readCleanupStrategyFromDom,
+  readProcessingStrategy,
   readSelectedJvrModel,
   readSfxModeFromDom,
   readSourceLangFromDom,
@@ -235,7 +236,8 @@ export type StudioTranslationSettings = DeviceJob['settings'];
  * Undefined for a ready-made script, which belongs to the pages of a chapter. Without a model or an API it is Google. */
 export function readStudioTranslationSettings(): StudioTranslationSettings | undefined {
   const mode = state.translationMode;
-  return mode === 'file' ? undefined : processSettings(mode, 'full', 1);
+  // The Companion has a choice of its own between Fast and Quality.
+  return mode === 'file' ? undefined : { ...processSettings(mode, 'full', 1), cleanupStrategy: readCleanupStrategyFromDom() };
 }
 
 function layoutSettings() {
@@ -268,7 +270,7 @@ function processSettings(
     apiKeyConfig: stage === 'full' && mode === 'api' ? readApiKeyConfigFromDom() : undefined,
     ...layout,
     keepScreentone: byId<HTMLInputElement>('keep-screentone').checked,
-    cleanupStrategy: readCleanupStrategyFromDom(),
+    cleanupStrategy: readProcessingStrategy(),
     target,
     guide,
     pageCount,
@@ -319,7 +321,7 @@ function batchApiProvider(settings: DeviceJob['settings'], session: TypesetSessi
   return async (image, progress, known) => {
     const { sourceLang, sfxMode, cleanupStrategy } = settings;
     const rtl = settings.readingOrder !== 'ltr';
-    const cpuOnly = cleanupStrategy === 'medium';
+    const cpuOnly = runsOnProcessor(cleanupStrategy);
     const detector = cleanupLayoutDetector(cleanupStrategy);
     const options = {
       config, language: settings.target, sourceLang, instructions: settings.guide, progress,
@@ -428,7 +430,8 @@ export async function runEditorProcess({
         if (page.index !== undefined && files[page.index] === page.image) active.set(page.index, page);
       }
       if (active.size) await editorCore();
-      const layout = layoutSettings();
+      // Lettering takes the background as it is, whichever mode made it.
+      const layout = { ...layoutSettings(), ...(stage === 'typeset' ? {} : { cleanupStrategy: readProcessingStrategy() }) };
       const stages = new Map([...active].map(([index, page]) => [index, completedStages(page, layout)]));
       // Only All is incremental. Selecting a page explicitly requests a fresh run.
       const done = new Set(pageIndices ? [] : targets.filter(i => stages.get(i)?.includes(stage)));
@@ -489,7 +492,8 @@ export async function runEditorProcess({
       completed = done.size;
       setStatusProgress(completed, targets.length, true);
       // A model that translates on this computer needs the graphics card for itself.
-      const aheadOfTime = stage === 'detect' || stage === 'cleanup' || (stage === 'full' && mode !== 'local' && mode !== 'jvr');
+      // The fast mode has no use for the large detector.
+      const aheadOfTime = settings.cleanupStrategy !== FAST && (stage === 'detect' || stage === 'cleanup' || (stage === 'full' && mode !== 'local' && mode !== 'jvr'));
       for (const i of targets) {
         if (stopRequested) break;
         if (done.has(i)) continue;

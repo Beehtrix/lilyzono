@@ -371,6 +371,7 @@ pub fn normalize_cleanup_strategy(strategy: Option<&str>) -> &'static str {
     match strategy {
         Some("safe") => "safe",
         Some("medium") => "medium",
+        Some("fast") => "fast",
         _ => "koharu",
     }
 }

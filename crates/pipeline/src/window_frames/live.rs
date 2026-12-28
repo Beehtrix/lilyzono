@@ -1,4 +1,5 @@
-//! Conservative reuse for a live reading preview, never for an exported page.
+//! The Companion's reuse between frames, and the paint that covers text without
+//! a model. Studio's fast mode uses the paint as well.
 
 use crate::cleanup::luma;
 use crate::components::parts;
@@ -144,6 +145,9 @@ fn inside(
     )
 }
 
+/// How far around the box the paint looks, and reaches at most.
+const PAD: usize = 12;
+
 /// Around printed letters the drawing is kept at least this light, as a rim.
 const RIM: f64 = 200.0;
 /// Letters are at least this dark.
@@ -214,8 +218,6 @@ fn letters(
     h: usize,
     [l, t, r, b]: [usize; 4],
 ) -> bool {
-    /// Room for the fill to see the drawing around the letters.
-    const PAD: usize = 12;
     let (left, top) = (l.saturating_sub(PAD), t.saturating_sub(PAD));
     let (width, height) = ((r + PAD).min(w) - left, (b + PAD).min(h) - top);
     let mut crop = Vec::with_capacity(width * height * 4);
@@ -336,6 +338,47 @@ pub fn paper(source: &[u8], overlay: &mut [u8], w: usize, h: usize, bounds: [usi
     true
 }
 
+/// What `paper` paints for one box, cut out: where it lies on the page and its
+/// pixels. The page itself is only read, so boxes that overlap do not change
+/// each other. None when nothing is painted.
+pub fn patch(
+    source: &[u8],
+    w: usize,
+    h: usize,
+    [l, t, r, b]: [usize; 4],
+) -> Option<([usize; 4], Vec<u8>)> {
+    if !valid(source, w, h) || l >= r || t >= b || r > w || b > h {
+        return None;
+    }
+    let (left, top) = (l.saturating_sub(PAD), t.saturating_sub(PAD));
+    let (width, height) = ((r + PAD).min(w) - left, (b + PAD).min(h) - top);
+    let cut = |from: &[u8], w: usize, [l, t, r, b]: [usize; 4]| -> Vec<u8> {
+        (t..b)
+            .flat_map(|y| &from[(y * w + l) * 4..(y * w + r) * 4])
+            .copied()
+            .collect()
+    };
+    let near = cut(source, w, [left, top, left + width, top + height]);
+    let mut layer = vec![0; near.len()];
+    let inner = [l - left, t - top, r - left, b - top];
+    if !paper(&near, &mut layer, width, height, inner) {
+        return None;
+    }
+    let mut painted = [width, height, 0, 0];
+    for at in (0..width * height).filter(|at| layer[at * 4 + 3] != 0) {
+        let (x, y) = (at % width, at / width);
+        let [l, t, r, b] = painted;
+        painted = [l.min(x), t.min(y), r.max(x + 1), b.max(y + 1)];
+    }
+    let [l, t, r, b] = painted;
+    (l < r).then(|| {
+        (
+            [left + l, top + t, left + r, top + b],
+            cut(&layer, width, painted),
+        )
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -380,6 +423,17 @@ mod tests {
         assert!(!paper(&src, &mut layer, 10, 10, [0, 0, 11, 10]));
     }
 
+    /// The patch laid on an empty page is the layer that `paper` paints.
+    fn same_as_cut_out(page: &[u8], layer: &[u8], w: usize, h: usize, bounds: [usize; 4]) {
+        let ([l, t, r, b], patch) = patch(page, w, h, bounds).unwrap();
+        assert_eq!(patch.len(), (r - l) * (b - t) * 4);
+        let mut laid = vec![0; layer.len()];
+        for (y, row) in (t..b).zip(patch.chunks_exact((r - l) * 4)) {
+            laid[(y * w + l) * 4..(y * w + r) * 4].copy_from_slice(row);
+        }
+        assert!(laid == layer);
+    }
+
     /// A round balloon on a black page with a word in it, and what is painted
     /// of the box around the word.
     fn balloon(also: impl Fn(usize, usize) -> bool) -> (Vec<u8>, Vec<bool>) {
@@ -397,6 +451,7 @@ mod tests {
         }
         let mut layer = vec![0; page.len()];
         assert!(paper(&page, &mut layer, side, side, box_));
+        same_as_cut_out(&page, &layer, side, side, box_);
         let painted = layer.as_chunks::<4>().0.iter().map(|p| p[3] != 0);
         (page, painted.collect())
     }
@@ -447,6 +502,11 @@ mod tests {
         }
         let mut layer = vec![0; page.len()];
         assert!(paper(&page, &mut layer, w, h, [34, 30, 82, 128]));
+        same_as_cut_out(&page, &layer, w, h, [34, 30, 82, 128]);
+        // At two sides of the page too.
+        let mut corner = vec![0; page.len()];
+        assert!(paper(&page, &mut corner, w, h, [0, 0, 82, 128]));
+        same_as_cut_out(&page, &corner, w, h, [0, 0, 82, 128]);
         let at = |x: usize, y: usize| &layer[(y * w + x) * 4..][..4];
         for (y, x) in (30..128).flat_map(|y| (34..82).map(move |x| (y, x))) {
             if cell(x, y, 0) {

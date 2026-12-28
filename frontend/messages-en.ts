@@ -141,6 +141,7 @@ export const EN_MESSAGES: Record<string, string> = {
   'Tách lại mask': 'Make mask again',
   'Xóa chữ': 'Remove text',
   'Làm sạch mask HighRes': 'HighRes mask cleanup',
+  'Phủ nền siêu tốc': 'Fast background cover',
   'Làm sạch nâng cao': 'Advanced cleanup',
   'Các vùng đã chọn đang khóa.': 'The selected regions are locked.',
   'Vùng chữ đã thay đổi. Hãy chạy lại thao tác.': 'The text regions changed. Run the action again.',

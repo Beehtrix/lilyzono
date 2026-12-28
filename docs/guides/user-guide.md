@@ -18,6 +18,15 @@ New here? The **Quick guide** opens on the first start and walks through a pract
 
 To work in steps, use **Edit → Detect dialogue**, **Clean text** and **Typeset** instead, and type or correct lines in between.
 
+### Choose the speed
+
+This choice is at the top of **Settings**. The app remembers it and uses it for **Batch** too.
+
+- **Ultra** is the default: it separates the strokes of the letters and redraws the background behind them. About 4 seconds a page.
+- **Fast** finds text and covers it as the **Companion** does. One page takes about 1 second, and several in a row about 0.6 seconds each. Balloons and captions on plain paper come out clean; text on the drawing leaves a blur, and text around a title may be missed or covered too widely.
+
+This was measured on a laptop with an RTX 4060 and pages of 800 × 1149, without the time for translating. Without the graphics card, Fast still takes about 1 second and Ultra about 20. **Cleanup strategy** can only be chosen with Ultra; sound effects, reading order and keeping screentone work with both. When Fast does not do a page well, choose Ultra and run that page again. The app scans it from the start, so do this before you correct its text.
+
 ### Long webtoon strips
 
 An image taller than 3,000 px and more than 2.5 times as tall as it is wide is split into pages when you add it. The cuts go through the gaps between panels. If a strip has a stretch without any gap, Studio tells you how many cuts cross artwork; check those pages first. No pixel is changed, so the exported pages can be stacked again.

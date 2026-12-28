@@ -87,7 +87,7 @@ The [user guide](docs/guides/user-guide.md) explains each part.
 
 **How well does it work?** On [pages drawn for measuring](tests/page-quality/README.md) it found and removed all 22 lines in balloons and read 98% of their characters correctly. It read 82% of text on artwork correctly, but only 33% of sound effects, so check those.
 
-**How fast is it?** On a laptop with an RTX 4060, finding, removing and lettering the text of a page like the one in the recording took about 10 seconds, or 35 with the graphics card turned off. This was measured in version 0.9.3, without the time for translating.
+**How fast is it?** Studio has two speeds. On a laptop with an RTX 4060, a page of 800 × 1149 took about 4 seconds with **Ultra**, which redraws the background, and about 1 second with **Fast**, which covers the text with the background colour. With the graphics card turned off it was about 20 and 1. The time for translating is not included.
 
 <sub>The recording shows the page in the table, with the same typed lines and widened boxes, and leaves out the waiting. Both were made with a build after v0.9.9 and fonts that come with the app.</sub>
 

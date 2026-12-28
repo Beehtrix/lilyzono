@@ -95,6 +95,8 @@ export interface EditorCoreExports
   picture_header(w: number, h: number): WasmPtr;
   picture_header_length(): number;
   live_paper(w: number, h: number, l: number, t: number, r: number, b: number): WasmBool;
+  paper_patch(w: number, h: number, l: number, t: number, r: number, b: number): number;
+  paper_patch_output(): WasmPtr;
   masked_image_tensor(): WasmPtr;
   mask_dilate(width: number, height: number, radius: number): WasmPtr;
   mask_resize_selection(width: number, height: number, radius: number, grow: boolean): WasmPtr;

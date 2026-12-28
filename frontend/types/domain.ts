@@ -23,7 +23,8 @@ export type FontRole = 'normal' | 'thought' | 'square' | 'sfx';
 export type TextAlign = 'left' | 'center' | 'right';
 export type TextShape = '' | 'block' | 'ellipse' | 'diamond';
 export type CleanupMode = 'all' | 'typeset';
-export type CleanupStrategy = 'safe' | 'koharu' | 'medium';
+/** `fast` finds and covers text as the Companion does. `safe` is only in saved chapters. */
+export type CleanupStrategy = 'safe' | 'koharu' | 'medium' | 'fast';
 export type SourceLanguage = 'ja' | 'ko' | 'zh' | 'auto';
 export type TargetLanguage = 'vi' | 'en' | 'es' | 'pt' | 'id' | 'fr' | 'de' | 'it';
 export type ReadingOrder = 'rtl' | 'ltr';

@@ -87,7 +87,7 @@ Le [guide d'utilisation](docs/guides/user-guide.md) (en anglais) explique chaque
 
 **Est-ce fiable ?** Sur des [pages dessinées pour la mesure](tests/page-quality/README.md), l'application a trouvé et retiré les 22 lignes placées dans des bulles et lu correctement 98 % de leurs caractères. Pour le texte posé sur le dessin, c'est 82 %, mais seulement 33 % pour les effets sonores : vérifiez-les.
 
-**Est-ce rapide ?** Sur un portable avec une RTX 4060, trouver, retirer et lettrer le texte d'une page comme celle de l'enregistrement a pris environ 10 secondes, ou 35 avec la carte graphique désactivée. Mesuré dans la version 0.9.3, sans le temps de traduction.
+**Est-ce rapide ?** Studio propose deux vitesses. Sur un portable avec une RTX 4060, une page de 800 × 1149 a pris environ 4 secondes avec **Ultra**, qui redessine le fond, et environ 1 seconde avec **Fast**, qui couvre le texte avec la couleur du fond. Sans la carte graphique, environ 20 et 1. Le temps de traduction n'est pas compté.
 
 <sub>L'enregistrement montre la page du tableau, avec les mêmes répliques tapées et les mêmes cadres élargis, sans les temps d'attente. Les deux ont été faits avec une version postérieure à la v0.9.9 et des polices fournies avec l'application.</sub>
 

@@ -1,5 +1,5 @@
 import { localize, onUiLanguageChange, t, tf } from '../i18n.js';
-import { defaultCleanupStrategy, processingMode } from '../cleanup/cleanup-version.js';
+import { defaultCleanupStrategy, FAST, processingMode } from '../cleanup/cleanup-version.js';
 import {
   API_PROVIDERS,
   defaultApiTimeoutSeconds,
@@ -38,6 +38,7 @@ const API_STORAGE_KEY = 'lilyzono.api.config';
 const API_SESSION_KEY = 'lilyzono.api.key';
 const API_SESSION_PROFILES_KEY = 'lilyzono.api.session_profiles';
 const CLEANUP_STRATEGY_KEY = 'lilyzono.cleanup.strategy';
+const SPEED_KEY = 'lilyzono.processing.speed';
 const CUSTOM_MODEL_VALUE = '__custom__';
 
 function savedCleanupStrategy(): CleanupStrategy | undefined {
@@ -49,6 +50,32 @@ function savedCleanupStrategy(): CleanupStrategy | undefined {
 export function readCleanupStrategyFromDom(): CleanupStrategy {
   const value = maybeById<HTMLSelectElement>('cleanup-strategy')?.value;
   return processingMode(value) ?? savedCleanupStrategy() ?? defaultCleanupStrategy();
+}
+
+/** How Studio processes pages: the fast mode, or Ultra with the cleaning mode chosen for it. */
+export function readProcessingStrategy(): CleanupStrategy {
+  return maybeById<HTMLInputElement>('speed-fast')?.checked ? FAST : readCleanupStrategyFromDom();
+}
+
+function setupProcessingSpeed(): void {
+  const fast = maybeById<HTMLInputElement>('speed-fast');
+  const ultra = maybeById<HTMLInputElement>('speed-ultra');
+  const strategy = maybeById<HTMLSelectElement>('cleanup-strategy');
+  if (!fast || !ultra || !strategy) return;
+  const sync = (): void => {
+    strategy.disabled = fast.checked;
+    byId('cleanup-locked').hidden = !fast.checked;
+    byId('cleanup-note').hidden = fast.checked;
+  };
+  try { fast.checked = globalThis.localStorage?.getItem(SPEED_KEY) === FAST; } catch {}
+  ultra.checked = !fast.checked;
+  for (const choice of [fast, ultra]) {
+    choice.addEventListener('change', () => {
+      try { globalThis.localStorage?.setItem(SPEED_KEY, choice.value); } catch {}
+      sync();
+    });
+  }
+  sync();
 }
 
 function readSelectedApiModelFromDom(): string {
@@ -904,6 +931,7 @@ export function setupSharedTranslationSettings(): void {
       } catch {}
     });
   }
+  setupProcessingSpeed();
   refreshStorageInfo(true).catch(() => {});
   synchronizeMode();
 }

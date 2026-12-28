@@ -97,6 +97,13 @@ Rust/WASM xử lý thứ tự đọc, ghép kết quả OCR với bóng thoại,
 
 [Cách Lilyzono áp dụng lõi redraw và dịch của Koharu](koharu-pipeline.md)
 
+**Chọn tốc độ:** Mục này nằm trên cùng của **Cấu hình**. App nhớ lựa chọn của bạn và dùng nó cho cả **Theo lô**.
+
+- **Xử lý Ultra** là mặc định: tách từng nét chữ rồi vẽ lại nền phía sau. Khoảng 4 giây mỗi trang.
+- **Xử lý siêu tốc** tìm chữ và phủ nền như **Đồng hành**. Một trang mất khoảng 1 giây, chạy nhiều trang liền thì khoảng 0,6 giây mỗi trang. Bóng thoại và ô lời dẫn nền trơn vẫn sạch; chữ nằm trên hình vẽ để lại vệt mờ, và chữ quanh tựa đề dễ bị sót hoặc bị phủ thừa.
+
+Đây là số đo trên laptop RTX 4060 với trang 800 × 1149, chưa tính thời gian dịch. Khi không dùng card đồ họa, siêu tốc vẫn khoảng 1 giây, còn Ultra khoảng 20 giây. **Chế độ xóa chữ** chỉ chọn được khi dùng Ultra; SFX, chiều đọc và giữ screentone dùng được ở cả hai. Trang nào siêu tốc làm chưa đẹp thì chuyển sang Ultra rồi chạy lại trang đó; app quét lại từ đầu, nên hãy chuyển trước khi sửa lời thoại.
+
 **Tìm chữ và xóa chữ:** HighRes và LaMa chạy ngay trong app bằng ONNX Runtime: card đồ họa qua DirectML, gói CUDA tùy chọn cho NVIDIA, hoặc CPU. Đầu vào giữ 1920 px và chỉnh được từng khối. Các yêu cầu trùng ảnh, chiều đọc và chế độ dùng chung một lần nhận diện. [Chi tiết phần chạy trong app](../../desktop/README.md).
 
 ## Dùng Index-Translate 9B

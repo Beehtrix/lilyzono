@@ -24,7 +24,7 @@ const FREE = [
   '#detect-submit-btn, #clean-submit-btn, #submit-btn, #stop-process-btn',
   '#model-picker-panel :is(button, input)',
   '#source-lang, #free-target, #api-target, #local-target, #file-target, #local-model, #jvr-model',
-  '#sfx-mode, #reading-order, #cleanup-strategy, #keep-screentone, #translation-text',
+  '#sfx-mode, #reading-order, #speed-fast, #speed-ultra, #cleanup-strategy, #keep-screentone, #translation-text',
   '.dialogue-inspector :is(textarea, select, input:not([type="checkbox"]))',
   '.dialogue-number, .size-step, .size-auto, .text-style-align, #studio-find-open',
 ].join(', ');

@@ -17,7 +17,7 @@ const koharuBundle = bundleFrontend(`
     restorePageMask,
     setupMaskEditor,
   } from './editor/mask-editor.js';
-  export { readCleanupStrategyFromDom } from './editor/shared-settings.js';
+  export { readCleanupStrategyFromDom, readProcessingStrategy } from './editor/shared-settings.js';
   export {
     createDialogueInspector,
     deleteCustomStylePreset,
@@ -377,6 +377,18 @@ test('only two cleanup modes: NVIDIA when the GPU is NVIDIA, otherwise CPU; the 
   assert.equal(phone.mod.readCleanupStrategyFromDom(), 'medium');
 });
 
+test('the fast mode takes the place of the cleaning mode, which stays chosen for Ultra', () => {
+  const { mod, makeEl } = createHarness({ gpu: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU Direct3D11 vs_5_0 ps_5_0, D3D11)' });
+  assert.equal(mod.readProcessingStrategy(), 'koharu', 'Ultra unless chosen otherwise');
+  const fast = makeEl('speed-fast', 'input');
+  makeEl('cleanup-strategy', 'select').value = 'medium';
+  fast.checked = true;
+  assert.equal(mod.readProcessingStrategy(), 'fast');
+  assert.equal(mod.readCleanupStrategyFromDom(), 'medium');
+  fast.checked = false;
+  assert.equal(mod.readProcessingStrategy(), 'medium');
+});
+
 test('the defaults use the four Studio roles without replacing saved fonts or mutating dialogue', () => {
   const { mod } = createHarness();
   const families = ['000 WildWords2 TB', '000 AnimeAce3 [TeddyBear]', '00 CE Scriptorama Markdown JF', 'MTO augie'];
@@ -537,6 +549,10 @@ test('restorePageMask + writeProject/readProject round-trips pages/0/mask.png in
   assert.equal(reopened[0].cleanupStrategy, 'koharu');
   assert.ok(reopened[0].mask instanceof Blob);
   assert.deepEqual(new Uint8Array(await reopened[0].mask.arrayBuffer()), maskBytes);
+
+  page.cleanupStrategy = 'fast';
+  const fast = await mod.readProject(new File([await mod.writeProject([page], '')], 'fast.lzp', { type: 'application/octet-stream' }));
+  assert.equal(fast.pages[0].cleanupStrategy, 'fast');
 });
 
 test('computeArcGlyphPlacements arches up/down smoothly and keeps straight zero flat', () => {

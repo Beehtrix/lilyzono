@@ -347,6 +347,17 @@
 .inspector .input-section { padding: 12px 14px; border: 0; background: transparent; }
 .inspector .input-heading h2 { font-size: .92rem; letter-spacing: -.015em; }
 .inspector .input-heading { margin-bottom: 8px; }
+.speed-choice { display: grid; gap: 6px; margin: 12px 14px 0; padding: 0; border: 0; min-width: 0; }
+.speed-choice legend { margin-bottom: 6px; padding: 0; font-size: .82rem; font-weight: 700; }
+.speed-option { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; margin: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--subtle-surface); cursor: pointer; }
+.speed-option:hover { border-color: var(--line-strong); }
+.speed-option:has(input:checked) { border-color: var(--info-line); background: var(--studio-selected); }
+.speed-option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.speed-option input { width: auto; min-height: 0; margin: 3px 0 0; }
+.speed-option span { display: grid; gap: 1px; font-size: .78rem; line-height: 1.35; }
+.speed-option em { color: var(--accent); font-size: .7rem; font-style: normal; font-weight: 600; }
+.speed-option small { color: var(--muted); font-size: .68rem; }
+.speed-choice .field-note { margin: 0; font-size: .66rem; line-height: 1.4; }
 .settings-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 12px 14px 0; padding: 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--subtle-surface); }
 .settings-tabs button { margin: 0; padding: 4px 6px; min-height: 32px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); font-size: .78rem; font-weight: 600; cursor: pointer; }
 .settings-tabs button:hover { color: var(--accent); }

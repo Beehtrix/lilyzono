@@ -1,9 +1,11 @@
 import type { CleanupStrategy } from '../types/domain.js';
 
 export const LIGHT_CLEANUP = { strategy: 'safe', detector: 'legacy' } as const;
+/** Finds and covers text as the Companion does, without the large detector and LaMa. */
+export const FAST: CleanupStrategy = 'fast';
 
 export function cleanupLayoutDetector(strategy?: CleanupStrategy) {
-  return strategy === LIGHT_CLEANUP.strategy ? LIGHT_CLEANUP.detector : undefined;
+  return strategy === LIGHT_CLEANUP.strategy || strategy === FAST ? LIGHT_CLEANUP.detector : undefined;
 }
 
 /** The two modes offered to users: HighRes on an NVIDIA GPU, or HighRes on the CPU. */
@@ -41,4 +43,9 @@ function hasNvidiaGpu(): boolean {
 
 export function defaultCleanupStrategy(): ProcessingMode {
   return hasNvidiaGpu() ? NVIDIA_MODE : CPU_MODE;
+}
+
+/** Whether the models run on the processor. The fast mode has no choice of its own and takes what suits the computer. */
+export function runsOnProcessor(strategy?: CleanupStrategy): boolean {
+  return (strategy === FAST ? defaultCleanupStrategy() : strategy) === CPU_MODE;
 }

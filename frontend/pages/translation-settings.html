@@ -1,4 +1,24 @@
 <div id="dock-settings-panel" role="tabpanel" aria-labelledby="dock-settings">
+  <fieldset id="processing-speed" class="speed-choice" aria-describedby="speed-note">
+    <legend data-i18n="studio.speed">Chọn tốc độ</legend>
+    <label class="speed-option">
+      <input type="radio" id="speed-fast" name="processing_speed" value="fast" autocomplete="off" />
+      <span>
+        <strong data-i18n="studio.speedFast">Xử lý siêu tốc</strong>
+        <em data-i18n="studio.speedFastTime">khoảng 1 giây mỗi trang, có card hay không</em>
+        <small data-i18n="studio.speedFastNote">Như Đồng hành: phủ màu nền lên chữ gốc.</small>
+      </span>
+    </label>
+    <label class="speed-option">
+      <input type="radio" id="speed-ultra" name="processing_speed" value="ultra" autocomplete="off" checked />
+      <span>
+        <strong data-i18n="studio.speedUltra">Xử lý Ultra</strong>
+        <em data-i18n="studio.speedUltraTime">khoảng 4 giây mỗi trang, 20 giây khi không có card</em>
+        <small data-i18n="studio.speedUltraNote">Tách từng nét chữ rồi vẽ lại nền.</small>
+      </span>
+    </label>
+    <p id="speed-note" class="field-note" data-i18n="studio.speedNote">Đo trên laptop RTX 4060, trang 800 × 1149, chưa tính thời gian dịch.</p>
+  </fieldset>
   <div class="settings-tabs" role="tablist" aria-label="Cấu hình" data-i18n-aria="header.config">
     <button type="button" id="settings-api-tab" role="tab" aria-selected="true" aria-controls="settings-api-panel" data-i18n="studio.tabApi">API Key</button>
     <button type="button" id="settings-cleanup-tab" role="tab" aria-selected="false" aria-controls="workspace-settings" tabindex="-1" data-i18n="studio.cleanupStrategy">Chế độ xóa chữ</button>
@@ -190,6 +210,7 @@
         </select>
       </label>
     </div>
+    <p id="cleanup-locked" class="field-note" hidden data-i18n="studio.cleanupLocked">Chế độ xóa chữ chỉ chọn được khi dùng Xử lý Ultra.</p>
     <p id="cleanup-note" class="field-note" data-i18n="studio.cleanupNote">Hai chế độ dùng cùng mô hình nên chất lượng như nhau; card NVIDIA chỉ giúp chạy nhanh hơn. Nếu máy có NVIDIA nhưng trình duyệt dùng Intel, chọn GPU hiệu năng cao cho Chrome/Edge trong Thiết lập Windows → Hệ thống → Màn hình → Đồ họa, rồi mở lại trình duyệt.</p>
     <label class="checkbox-label">
       <input type="checkbox" id="keep-screentone" name="keep_screentone" checked />

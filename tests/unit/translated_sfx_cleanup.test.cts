@@ -275,6 +275,26 @@ test('text removal after a scan keeps the scanned regions, text and translation'
     assert.equal((await session.prepareScans(changed)).size,0,JSON.stringify(changed)+' needs a new detection');
 });
 
+test('the fast mode covers text without a model for it, and later steps go on from its scan',async()=>{
+  const covered=[],raster=()=>({box:bounds,blob:new Blob()});
+  const h=sessionHarness(undefined,[],{'../cleanup/paper-patches.js':{paperPatches:async(_image,regions)=>{
+    covered.push(regions.length);return regions.map((_,index)=>index===1?undefined:{mask:raster(),cleanup:raster()});}}});
+  const session=h.createTypesetSession(),image=new Blob(),fast={language:'vi',cleanupStrategy:'fast',pageIndex:0};
+  await session.appendDetect(image,fast,null,()=>{});
+  assert.deepEqual([h.layoutCalls.length,h.layoutCalls[0][2],h.layoutCalls[0][7].detector],[1,true,'legacy'],'the light detector, which reads the text too');
+  const scan=(await session.prepareScans(fast)).get(image);
+  scan.entries=scan.entries.map((e,index)=>index?e:{...e,ja:'直した'});
+  await session.appendCleanup(image,{...fast,draft:scan},null,()=>{});
+  const [page]=await session.exportPages();
+  assert.equal(h.layoutCalls.length,1,'the page is not scanned again');
+  assert.equal(page.entries[0].ja,'直した');
+  assert.deepEqual(covered,[2]);
+  assert.deepEqual(Array.from(page.scene.blocks,block=>block.status),['cleaned','needs-mask']);
+  assert.deepEqual([h.calls.length,h.stageCalls.filter(call=>call.stage==='inpaint').length],[0,0],'nothing is redrawn');
+  assert.equal((await session.prepareScans(fast)).size,1);
+  assert.equal((await session.prepareScans(scannedSettings)).size,0,'Ultra scans the page itself');
+});
+
 test('translation after a scan keeps corrected text, removed boxes and the clean background',async()=>{
   const h=sessionHarness(),session=h.createTypesetSession(),image=new Blob(),settings={...scannedSettings,scanFirst:true,pageIndex:0};
   const scan=()=>session.prepareScans({}).then(drafts=>drafts.get(image));
