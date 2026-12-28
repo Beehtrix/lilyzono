@@ -17,8 +17,8 @@ use scan::{Mode, Options};
 
 use crate::overlay::{Change, Place};
 use image::{GenericImageView, RgbaImage, imageops};
-use lilyzono_engine::ALLOWED_ORIGINS;
-use lilyzono_pipeline::window_frames::{WindowFrames, luma_grid, window_selection};
+use lilyzono_engine::{ALLOWED_ORIGINS, ahead::Picture};
+use lilyzono_pipeline::window_frames::{WindowFrames, changes, luma_grid, window_selection};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -31,6 +31,7 @@ use std::{
 };
 use windows_sys::Win32::{
     Foundation::POINT,
+    System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS},
     UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, SetForegroundWindow, WindowFromPoint},
 };
 use wry::{RequestAsyncResponder, http};
@@ -71,7 +72,9 @@ struct State {
     frames: WindowFrames,
     step: Step,
     /// The frame sent for translation, until the area moves.
-    frame: Option<(u32, RgbaImage)>,
+    frame: Option<(u32, Arc<Picture>)>,
+    /// The engine was told of a picture since the area moved.
+    expected: bool,
     /// The frame being translated.
     working: Option<u32>,
 }
@@ -124,6 +127,10 @@ impl Mood {
 #[derive(Debug)]
 pub enum News {
     Overlay(Change),
+    /// The area has changed or stopped moving; this will probably be read.
+    Expect(Arc<Picture>),
+    /// Studio gets this to read, and will ask the engine about it by this name.
+    Hold(String, Arc<Picture>),
     /// Studio calls the companion; `true` for Vietnamese.
     Call(bool),
     Mood(Value),
@@ -131,10 +138,11 @@ pub enum News {
 
 impl State {
     /// Takes the next picture of the area. True when what was shown is outdated.
-    fn sample(&mut self, area: impl FnOnce() -> RgbaImage, grid: &[u8], now: f64) -> bool {
+    fn sample(&mut self, area: impl FnOnce() -> Arc<Picture>, grid: &[u8], now: f64) -> bool {
         let step = self.frames.sample(grid, now);
         if step.moved {
             self.frame = None;
+            self.expected = false;
             self.working = None;
             self.step.moved = true;
             match self.step.start.take() {
@@ -151,16 +159,18 @@ impl State {
         step.moved
     }
 
-    /// Ends a job. Returns the picture to show unless the area moved meanwhile.
-    fn finish(&mut self, job: u32, pixels: Vec<u8>) -> Option<RgbaImage> {
+    /// Ends a job. Returns the picture to show, the frame with these changes, unless the area
+    /// moved meanwhile.
+    fn finish(&mut self, job: u32, changes: &[u8]) -> Option<RgbaImage> {
         self.frames.finish(job);
-        let (width, height) = self
-            .frame
-            .as_ref()
-            .filter(|(sent, _)| *sent == job)
-            .map(|(_, sent)| sent.dimensions())?;
-        (pixels.len() == width as usize * height as usize * 4)
-            .then(|| RgbaImage::from_raw(width, height, pixels))
+        let (_, frame) = self.frame.as_ref().filter(|(sent, _)| *sent == job)?;
+        let (width, height) = (frame.width, frame.height);
+        if changes.is_empty() {
+            return None;
+        }
+        let mut pixels = frame.rgba.clone();
+        changes::apply(&mut pixels, width, height, changes)
+            .then(|| RgbaImage::from_raw(width as u32, height as u32, pixels))
             .flatten()
     }
 }
@@ -198,6 +208,29 @@ fn stats(summary: &str) -> String {
 fn picture(image: RgbaImage) -> Reply {
     let size = image.dimensions();
     Ok((image.into_raw(), Some(size)))
+}
+
+/// How long the graphics card is kept ready for the next page after one has come: about as long
+/// as two pages are read. On battery it may rest at once.
+pub fn awake() -> Duration {
+    let mut power = SYSTEM_POWER_STATUS::default();
+    // SAFETY: Windows fills the structure it is given.
+    let known = unsafe { GetSystemPowerStatus(&mut power) } != 0;
+    if known && power.ACLineStatus == 1 {
+        Duration::from_secs(30)
+    } else {
+        Duration::ZERO
+    }
+}
+
+/// What the engine takes.
+fn held(image: RgbaImage) -> Arc<Picture> {
+    let (width, height) = image.dimensions();
+    Arc::new(Picture {
+        width: width as usize,
+        height: height as usize,
+        rgba: image.into_raw(),
+    })
 }
 
 fn window(id: u32) -> Result<Window, (u16, String)> {
@@ -434,9 +467,20 @@ impl Follower {
                 return;
             }
             let now = clock.elapsed().as_secs_f64() * 1000.0;
-            if state.sample(|| part.to_image(), &grid, now) {
+            // A page that is turned looks at once as it will stay. While it goes on moving, there is
+            // no use in reading it before it rests.
+            let rested = !state.frames.settling();
+            let moved = state.sample(|| held(part.to_image()), &grid, now);
+            if moved {
                 self.show(Change::Hide);
                 self.feel("scroll", String::new());
+            }
+            if state.frames.settling() && !state.expected && (rested || !moved) {
+                state.expected = !moved;
+                (self.tell)(News::Expect(held(part.to_image())));
+            }
+            if let (Some(job), Some((_, frame))) = (state.step.start, &state.frame) {
+                (self.tell)(News::Hold(format!("{session}-{job}"), Arc::clone(frame)));
             }
             self.show(Change::Place(seen.then_some(Place { left, top })));
             self.mood(|mood| mood.away = !seen);
@@ -592,7 +636,8 @@ impl Follower {
                 match &state.frame {
                     Some((sent, image)) if state.session == session && *sent == job => {
                         self.feel("reading", String::new());
-                        picture(image.clone())
+                        let size = (image.width as u32, image.height as u32);
+                        Ok((image.rgba.clone(), Some(size)))
                     }
                     _ => refuse(410, "The window has moved on"),
                 }
@@ -616,14 +661,14 @@ impl Follower {
                 let mut state = self.lock();
                 if state.session == session {
                     let current = state.working.take_if(|working| *working == job);
-                    state.finish(job, Vec::new());
+                    state.finish(job, &[]);
                     if current.is_some() {
                         self.feel("error", note(body));
                     }
                 }
                 json(json!({}))
             }
-            // Without a body nothing was found.
+            // The body tells what changed in the frame. Without one nothing was found.
             ("POST", "/finish") => {
                 let (session, job) = (id("session")?, id("job")?);
                 let mut state = self.lock();
@@ -638,7 +683,7 @@ impl Follower {
                     });
                 }
                 let shown = (state.session == session)
-                    .then(|| state.finish(job, body))
+                    .then(|| state.finish(job, &body))
                     .flatten();
                 let value = json!({ "shown": shown.is_some() });
                 if let Some(image) = shown {
@@ -729,8 +774,13 @@ mod tests {
     const STILL: [u8; 4] = [10; 4];
     const SCROLLED: [u8; 4] = [200; 4];
 
-    fn area() -> RgbaImage {
-        RgbaImage::from_pixel(2, 1, image::Rgba([1, 2, 3, 255]))
+    fn area() -> Arc<Picture> {
+        held(RgbaImage::from_pixel(2, 1, image::Rgba([1, 2, 3, 255])))
+    }
+
+    /// Changes that make `area` into this.
+    fn changed(pixels: &[u8]) -> Vec<u8> {
+        changes::pack(&area().rgba, pixels, 2, 1).unwrap()
     }
 
     #[test]
@@ -739,24 +789,25 @@ mod tests {
         assert!(state.sample(area, &STILL, 0.0));
         assert!(!state.sample(area, &STILL, 300.0));
         let job = std::mem::take(&mut state.step).start.unwrap();
-        assert_eq!(state.finish(job, vec![7; 8]).unwrap().into_raw(), [7; 8]);
+        let shown = state.finish(job, &changed(&[7; 8]));
+        assert_eq!(shown.unwrap().into_raw(), [7; 8]);
 
         state.sample(area, &SCROLLED, 400.0);
         state.sample(area, &SCROLLED, 700.0);
         let job = std::mem::take(&mut state.step).start.unwrap();
         state.sample(area, &STILL, 800.0);
         assert_eq!(state.step.cancel, Some(job));
-        assert!(state.finish(job, vec![7; 8]).is_none());
+        assert!(state.finish(job, &changed(&[7; 8])).is_none());
     }
 
     #[test]
-    fn a_result_of_another_size_or_none_is_not_shown() {
-        for pixels in [vec![], vec![7; 4]] {
+    fn changes_that_do_not_fit_or_none_are_not_shown() {
+        for changes in [vec![], vec![7; 4], changed(&[7; 8])[1..].to_vec()] {
             let mut state = State::default();
             state.sample(area, &STILL, 0.0);
             state.sample(area, &STILL, 300.0);
             let job = state.step.start.unwrap();
-            assert!(state.finish(job, pixels).is_none());
+            assert!(state.finish(job, &changes).is_none());
         }
     }
 

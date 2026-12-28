@@ -5,7 +5,7 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
 
 const bundle = bundleFrontend(
   "export { callCompanion, readWithCompanion } from './companion/companion.js';",
-  ['../i18n.js', './window-follow.js', './window-translation.js', './scan-import.js'],
+  ['../i18n.js', './live-pixels.js', './window-follow.js', './window-translation.js', './scan-import.js'],
 );
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve)); };
 
@@ -18,7 +18,9 @@ async function harness({ settingsError, start = ui => ui.callCompanion() } = {})
     require: name => ({
       '../i18n.js': { t: key => key, localize: text => text, getUiLanguage: () => 'vi' },
       './scan-import.js': { reviewScan: async (pages, review) => { calls.push(['review', ...pages, ...review]); } },
+      './live-pixels.js': { changesOf: async (frame, picture) => `${picture} on ${frame.session}-${frame.job}` },
       './window-follow.js': {
+        pictureName: (session, job) => `${session}-${job}`,
         scanPage: async (session, i) => `${session}/${i}`,
         releaseScan: async session => { calls.push(['release', session]); },
         showCompanion: async lang => { calls.push(['show', lang]); },
@@ -86,7 +88,8 @@ test('scrolling aborts the old translation and the next still frame is translate
   await ui.step({ start: 2 });
   ui.translations[1].resolve('picture');
   await settle();
-  assert.deepEqual(ui.calls.slice(1), [['finish', 1, 1, undefined], ['finish', 1, 2, 'picture']]);
+  assert.deepEqual(ui.calls.slice(1), [['finish', 1, 1, undefined], ['finish', 1, 2, 'picture on 1-2']]);
+  assert.deepEqual(ui.translations.map(({ live }) => live.picture), ['1-1', '1-2']);
 });
 
 test('pausing or another window aborts the work of the session before', async () => {

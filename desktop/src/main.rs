@@ -460,9 +460,12 @@ mod desktop {
             let reader = Arc::clone(&native);
             move |news| {
                 match news {
+                    follow::News::Expect(picture) => {
+                        reader.expect(picture);
+                        return reader.wake_reader(follow::awake());
+                    }
+                    follow::News::Hold(name, picture) => return reader.hold(name, picture),
                     follow::News::Call(_) => reader.prepare_reader(),
-                    // The page has changed and will be read as soon as it is still.
-                    follow::News::Overlay(overlay::Change::Hide) => reader.wake_reader(),
                     _ => {}
                 }
                 let _ = proxy.send_event(UserEvent::Follow(news));

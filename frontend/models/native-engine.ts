@@ -208,18 +208,23 @@ export function stopEngineReads(reason: unknown): void {
   console.warn('Lilyzono engine, reading:', reason);
 }
 
+type Views = ReadonlyArray<{ left: number; top: number; width: number; height: number }>;
+
 /** What the detector finds in each view of an RGBA page: 300 rows of left, top, right, bottom, score and label. */
 export async function engineReadViews(
-  rgba: Uint8ClampedArray<ArrayBuffer>, width: number, height: number,
-  views: ReadonlyArray<{ left: number; top: number; width: number; height: number }>, cpu: boolean,
+  rgba: Uint8ClampedArray<ArrayBuffer>, width: number, height: number, views: Views, cpu: boolean, picture?: string,
 ): Promise<Float64Array[]> {
   const list = views.map(view => [view.left, view.top, view.width, view.height].join()).join(';');
-  const response = await post(`/read/views?width=${width}&height=${height}&views=${list}&device=${cpu ? 'cpu' : 'gpu'}`, rgba);
+  const response = await post(`/read/views?width=${width}&height=${height}&views=${list}&device=${cpu ? 'cpu' : 'gpu'}${picture ? `&picture=${picture}` : ''}`, rgba);
   const values = new Float64Array(await response.arrayBuffer());
   const size = 300 * 6;
   if (values.length !== views.length * size) throw new Error('Engine detections have the wrong size');
   return views.map((_, index) => values.subarray(index * size, (index + 1) * size));
 }
+
+/** The same for a picture of the followed window, which the app has itself. Undefined when it has let go of it. */
+export const engineReadHeld = (picture: string, width: number, height: number, views: Views, cpu: boolean): Promise<Float64Array[] | undefined> =>
+  engineReadViews(new Uint8ClampedArray(), width, height, views, cpu, picture).catch(() => undefined);
 
 /** The Japanese text in each RGBA crop, and how sure the model is of it. */
 export async function engineReadCrops(
@@ -275,9 +280,8 @@ function owned(view: Float32Array): Float32Array<ArrayBuffer> {
 }
 
 async function post(path: string, body: BodyInit): Promise<Response> {
-  const response = await fetch(`${ENGINE_ORIGIN}${path}`, {
-    method: 'POST', body, cache: 'no-store', headers: { 'Content-Type': 'application/octet-stream' },
-  });
+  // Without a type of content the browser need not ask first whether it may send this.
+  const response = await fetch(`${ENGINE_ORIGIN}${path}`, { method: 'POST', body, cache: 'no-store' });
   if (!response.ok) throw new Error(await response.text().catch(() => `Engine error ${response.status}`));
   return response;
 }

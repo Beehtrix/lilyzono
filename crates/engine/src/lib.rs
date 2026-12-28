@@ -27,7 +27,8 @@
 //!   by the mask (HxW) as f32 and returns the 3xHxW output.
 //! - `POST /read/views?width=W&height=H&views=L,T,W,H;...&device=gpu|cpu` takes the
 //!   page's RGBA bytes and returns the 300 surest detections in each view as f64: left,
-//!   top, right and bottom on the page, score and label. `POST
+//!   top, right and bottom on the page, score and label. With `&picture=NAME` and no
+//!   body it looks at the picture the app gave to [`Engine::hold`]. `POST
 //!   /read/crops?sizes=W,H;...&device=gpu|cpu` takes RGBA crops one after another and
 //!   returns `[{"text": ..., "confidence": ...}]`. `/status` tells under `"reader"` how
 //!   far they are and what runs them; `POST /read/open` prepares them without HighRes.
@@ -39,6 +40,7 @@
 //!   so far and returns `{"speech": bool, "quiet": seconds}`. `/status` reports
 //!   `"speech": true` when the app came with these models.
 
+pub mod ahead;
 pub mod files;
 pub mod highres_attention;
 mod highres_ov;
@@ -46,6 +48,7 @@ pub mod lama_dml;
 mod lama_shape;
 mod onnx_edit;
 pub mod onnx_float;
+mod onnx_steps;
 pub mod packs;
 pub mod reader;
 mod speech;
@@ -189,6 +192,7 @@ pub struct Engine {
     loaded: [Mutex<Option<&'static str>>; 2],
     speech: speech::Speech,
     reader: reader::Reader,
+    ahead: ahead::Ahead,
 }
 
 /// Studio asks for the state often; what failed is not repeated each time.
@@ -324,6 +328,7 @@ impl Engine {
             // The app ships these models next to its own ONNX Runtime.
             speech: speech::Speech::new(runtime.with_file_name("speech")),
             reader: reader::Reader::default(),
+            ahead: ahead::Ahead::default(),
             runtime,
             models_dir,
             pins,
@@ -789,8 +794,13 @@ impl Engine {
             let views: Option<Vec<View>> =
                 rows("views").and_then(|rows| rows.into_iter().map(view).collect());
             let views = views.ok_or("Expected ?views=left,top,width,height;...")?;
-            let (found, provider) =
-                self.read_views(&request.body, width, height, &views, device)?;
+            let (found, provider) = match param(&request.query, "picture") {
+                Some(name) => self.read_held(name, [width, height], &views, device)?,
+                None => {
+                    self.read_others();
+                    self.read_views(&request.body, width, height, &views, device)?
+                }
+            };
             let body = found
                 .iter()
                 .flatten()

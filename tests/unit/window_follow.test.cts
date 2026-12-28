@@ -26,14 +26,15 @@ test('requests carry the session and job, and pictures their size', async () => 
   const b = load(Response.json({}));
   await b.api.showCompanion('en');
   await b.api.reportStep(4, 1, 'translating', '2/5');
-  await b.api.finishFrame(4, 1, image);
+  const changes = new Uint8Array(4);
+  await b.api.finishFrame(4, 1, changes);
   await b.api.finishFrame(4, 2);
   await b.api.failFrame(4, 3, 'no network');
   assert.deepEqual([...a.calls, ...b.calls].map(([method, url]) => `${method} ${url}`), [
     'GET /frame?session=3&job=9', 'POST /companion?lang=en', 'POST /report?session=4&job=1&step=translating',
     'POST /finish?session=4&job=1', 'POST /finish?session=4&job=2', 'POST /fail?session=4&job=3',
   ]);
-  assert.deepEqual(b.calls.map(([, , body]) => body), [undefined, '2/5', image.data, undefined, 'no network']);
+  assert.deepEqual(b.calls.map(([, , body]) => body), [undefined, '2/5', changes, undefined, 'no network']);
 });
 
 test('a refused request is an error with its reason', async () => {

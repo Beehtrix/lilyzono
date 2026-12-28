@@ -1,6 +1,6 @@
 use lilyzono_pipeline::cleanup::patch;
 use lilyzono_pipeline::strip::{self, Strip};
-use lilyzono_pipeline::window_frames::picture;
+use lilyzono_pipeline::window_frames::{changes, picture};
 use std::cell::RefCell;
 
 #[derive(Default)]
@@ -35,6 +35,21 @@ pub extern "C" fn live_displacement(w: usize, h: usize) -> i32 {
         lilyzono_pipeline::window_frames::live::displacement(previous, current, w, h)
             .unwrap_or(i32::MIN)
     })
+}
+
+/// What changed from the picture in `prepare_rgba` to the one in `prepare_image_mask`, for the app.
+/// It takes the place of the first; its length, or 0 when their sizes differ.
+#[unsafe(no_mangle)]
+pub extern "C" fn live_changes(w: usize, h: usize) -> usize {
+    TILE.with_borrow_mut(|tile| {
+        tile.rgba = changes::pack(&tile.rgba, &tile.mask, w, h).unwrap_or_default();
+        tile.rgba.len()
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn live_changes_output() -> *const u8 {
+    TILE.with_borrow(|tile| tile.rgba.as_ptr())
 }
 
 thread_local! {

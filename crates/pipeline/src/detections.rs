@@ -185,16 +185,21 @@ pub(crate) fn stretch(
     }
 }
 
-/// A view of an RGBA page as the detector takes it: red, green and blue planes from 0 to 1.
-/// None when the view is not inside the page.
-pub fn input(rgba: &[u8], width: usize, height: usize, view: &View) -> Option<Vec<f32>> {
+/// Whether these are the RGBA bytes of a page of this size and the view lies inside it.
+pub fn fits(rgba: &[u8], width: usize, height: usize, view: &View) -> bool {
     let inside = |start: f64, length: f64, size: usize| {
         start >= 0.0 && length >= 1.0 && start + length <= size as f64
     };
-    if rgba.len() != width.checked_mul(height)?.checked_mul(4)?
-        || !inside(view.left, view.width, width)
-        || !inside(view.top, view.height, height)
-    {
+    let bytes = width.checked_mul(height).and_then(|n| n.checked_mul(4));
+    bytes == Some(rgba.len())
+        && inside(view.left, view.width, width)
+        && inside(view.top, view.height, height)
+}
+
+/// A view of an RGBA page as the detector takes it: red, green and blue planes from 0 to 1.
+/// None when the view is not inside the page.
+pub fn input(rgba: &[u8], width: usize, height: usize, view: &View) -> Option<Vec<f32>> {
+    if !fits(rgba, width, height, view) {
         return None;
     }
     let mut out = Vec::with_capacity(3 * INPUT_SIDE * INPUT_SIDE);

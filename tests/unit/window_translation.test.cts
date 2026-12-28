@@ -26,6 +26,7 @@ const text = (ja, fields = {}) => ({ ja, source: { x: 10, y: 20, width: 30, heig
 const image = new Blob(['capture'], { type: 'image/bmp' });
 const frame = { width: 800, height: 600 };
 const rendered = { lettered: true };
+const page = { drawn: true };
 
 function load(overrides = {}) {
   const calls = [];
@@ -86,6 +87,7 @@ function load(overrides = {}) {
       },
     },
     '../lettering/lettering.js': {
+      async pageForPixels(_image, entries) { calls.push(['page', ...entries]); return page; },
       async renderPage(options) {
         calls.push(['render', options]);
         overrides.onRender?.();
@@ -95,6 +97,7 @@ function load(overrides = {}) {
   };
   const api = runInNewContext(bundle + ';frontend', {
     require: name => deps[name], crypto: globalThis.crypto, performance, AbortSignal, AbortController,
+    ImageData: class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } },
     OffscreenCanvas: class {
       constructor(width, height) { this.width = width; this.height = height; }
       getContext() {
@@ -126,7 +129,7 @@ test('Google and APIs get the recognised text and never the captured picture', a
   for (const [name, chosen] of [['google', online], ['api', { ...online, apiKeyConfig }]]) {
     const ui = load();
     assert.equal(await ui.translate(undefined, chosen), rendered);
-    assert.deepEqual(ui.calls.map(([call]) => call), ['ocr', 'status', name, 'effects', 'clean', 'render', 'read']);
+    assert.deepEqual(ui.calls.map(([call]) => call), ['ocr', 'status', name, 'effects', 'page', 'clean', 'render', 'read']);
     assert.deepEqual(ui.calls[1], ['status', 'translating', '']);
     const [, entries, options] = ui.calls[2];
     assert.deepEqual(Array.from(entries, entry => entry.ja), ['안녕']);
@@ -144,10 +147,10 @@ test('translation uses the legacy detector and cleans and letters only replaceab
   const ui = load({ entries: [text('가', { translation: '  ' }), kept, text(' 나', { translation: '나 ' })] });
 
   assert.equal(await ui.translate(), rendered);
-  assert.deepEqual(ui.calls.map(([name]) => name), ['ocr', 'status', 'translate', 'effects', 'clean', 'render', 'read']);
-  const [ocr, , translation, effects, clean, render] = ui.calls;
+  assert.deepEqual(ui.calls.map(([name]) => name), ['ocr', 'status', 'translate', 'effects', 'page', 'clean', 'render', 'read']);
+  const [ocr, , translation, effects, , clean, render] = ui.calls;
   assert.equal(ocr[1], image);
-  assert.deepEqual(ocr.slice(3), [false, undefined, 'keep', 'ko', true, 'legacy', ui.controller.signal]);
+  assert.deepEqual(ocr.slice(3), [false, undefined, 'keep', 'ko', true, 'legacy', ui.controller.signal, undefined]);
   assert.deepEqual(Array.from(translation[1], entry => entry.ja), ['안녕']);
   assert.equal(translation[2].sourceLang, 'ko');
   assert.equal(translation[2].language, 'en');
@@ -156,6 +159,7 @@ test('translation uses the legacy detector and cleans and letters only replaceab
   assert.equal(translation[2].signal, ui.controller.signal);
   assert.equal(translation[2].keepHistory, false);
   assert.deepEqual(effects.slice(1), [kept]);
+  assert.equal(render[1].page, page);
   assert.equal(clean[1], image);
   assert.deepEqual(Array.from(clean[2], region => ({ ...region })), [{
     source: kept.source, kind: kept.kind, balloon: kept.balloon, outlinedEffect: undefined, corroboratedSmall: true,
@@ -304,6 +308,34 @@ test('concurrent frames and repeated lines share work, preserve geometry and cou
   assert.deepEqual(ui.stats.map(s => [s.input, s.output, s.reused]), [[25, 11, 1], [null, null, 2], [null, null, 2]]);
   for (const s of ui.stats) assert.ok(s.readMs >= 0 && s.translateMs >= 0 && s.renderMs >= 0);
   assert.deepEqual(Array.from(ui.named('render')[1][1].entries, e => e.source.top), [.1, .6]);
+});
+
+test('fonts, paper and balloon shapes are ready before the translator answers, and made anew when it leaves lines out', async () => {
+  for (const left of [false, true]) {
+    const answer = Promise.withResolvers();
+    const ui = liveHarness({
+      readLayout: () => [line('안녕', .1, .2), line('지금', .6, .7)],
+      api: entries => answer.promise.then(() => reply(left ? entries.slice(0, 1) : entries)),
+    });
+    const work = ui.run(1, { picture: '1-7' });
+    while (!ui.named('fast').length) await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(ui.calls.map(([name]) => name).filter(name => ['effects', 'page', 'fast', 'render'].includes(name)), ['effects', 'page', 'fast']);
+    answer.resolve();
+    await work;
+    const times = left ? 2 : 1;
+    assert.deepEqual(['effects', 'page', 'fast'].map(name => ui.named(name).length), [times, times, times]);
+    assert.deepEqual(Array.from(ui.named('fast').at(-1)[2], entry => entry.ja), left ? ['안녕'] : ['안녕', '지금']);
+    assert.deepEqual(Array.from(ui.named('render')[0][1].entries, entry => entry.translation), left ? ['EN:안녕'] : ['EN:안녕', 'EN:지금']);
+    assert.equal(ui.named('ocr')[0].at(-1), '1-7');
+  }
+});
+
+test('only the whole frame is known to the app by its name', async () => {
+  const layouts = [[line('안녕')], [line('안녕', .1, .2)]];
+  const ui = liveHarness({ shift: () => 100, readLayout: () => layouts.shift() });
+  await ui.run(1, { picture: '1-1' });
+  await ui.run(2, { picture: '1-2' });
+  assert.deepEqual(ui.named('ocr').map(call => call.at(-1)), ['1-1', undefined]);
 });
 
 test('live caches are bounded and do not cross session, settings or reset boundaries', async () => {

@@ -11,7 +11,10 @@ type Stats = {
   reused: number;
 };
 
-export type LiveOptions = { session: number; mode: 'fast' | 'quality'; onStats: (stats: Stats) => void };
+export type LiveOptions = { session: number; mode: 'fast' | 'quality'; onStats: (stats: Stats) => void;
+  /** The app's name of the frame. */
+  picture?: string;
+};
 export type CompanionRequest = { context?: string[]; onUsage: (usage: { input: number; output: number }) => void };
 
 const MAX_FRAMES = 6;

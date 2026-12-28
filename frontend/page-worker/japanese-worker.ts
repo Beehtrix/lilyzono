@@ -6,7 +6,7 @@ import { reportModelDownloads } from '../models/model-fetch.js';
 import { recognizeCjkRegions } from '../ocr/cjk-ocr.js';
 import { comicLayout } from '../detection/comic-layout.js';
 import { expectLayout, koharuLayout } from '../detection/koharu-layout.js';
-import { JAPANESE, recognizeRegions, surestReadings } from '../ocr/manga-ocr.js';
+import { beginReading, JAPANESE, recognizeRegions } from '../ocr/manga-ocr.js';
 import { spokenOutsideBalloon } from '../ocr/japanese-evidence.js';
 import { pageCanvas } from '../ocr/ocr-image.js';
 import { hasSourceScript } from '../ocr/source-scripts.js';
@@ -41,12 +41,15 @@ async function readPage(
   sourceLang: SourceLanguage = 'ja',
   detector: 'highres' | 'legacy' = 'highres',
   cpuOnly = false,
+  picture?: string,
 ): Promise<DetectedLayoutEntry[]> {
   const legacy = detector === 'legacy' ? await pageCanvas(blob) : undefined;
   // This detector gives lines without a balloon the label of sound effects.
   const speech = legacy && recognize && sfxMode === 'keep' && sourceLang === 'ja';
+  let reading: ReturnType<typeof beginReading> | undefined;
   const layout = legacy
-    ? await comicLayout(legacy, rtl, progress, reviewStartedAt, speech ? 'speech' : sfxMode, cpuOnly)
+    ? await comicLayout(legacy, rtl, progress, reviewStartedAt, speech ? 'speech' : sfxMode, cpuOnly, picture,
+      recognize && sourceLang === 'ja' ? async regions => { await (reading = beginReading(legacy, regions, progress, cpuOnly)); } : undefined)
     : (await koharuLayout(blob, rtl, progress, cpuOnly)).filter(entry => sfxMode !== 'keep' || entry.label !== 1);
   if (!recognize) return layout;
   const image = legacy ?? await pageCanvas(blob);
@@ -57,15 +60,16 @@ async function readPage(
       ja: hasSourceScript(texts[i], sourceLang) ? texts[i] : '',
     }));
   }
+  const readings = await (reading ?? beginReading(image, layout, progress, cpuOnly));
   if (speech) {
-    const reads = await surestReadings(image, layout, progress, cpuOnly);
+    const reads = await readings.surest();
     return layout.flatMap((entry, i) => {
       if (entry.kind !== 'dialogue' && !spokenOutsideBalloon(reads[i])) return [];
       const { text } = reads[i];
       return [{ ...entry, kind: 'dialogue' as const, ja: JAPANESE.test(text) ? text : '' }];
     });
   }
-  const texts = await recognizeRegions(image, layout, progress, cpuOnly);
+  const texts = await readings.texts();
   return layout.map((entry, i) => ({
     ...entry,
     ja: JAPANESE.test(texts[i]) ? texts[i] : '',
@@ -112,6 +116,7 @@ workerSelf.onmessage = async ({ data }) => {
         data.input.sourceLang,
         data.input.detector,
         data.input.cpuOnly,
+        data.input.picture,
       );
     } else if (data.type === 'ocr-regions') {
       const pageImg = await pageCanvas(data.input.image);

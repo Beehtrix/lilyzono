@@ -60,7 +60,7 @@ fn main() {
         views.extend(effect_views(width as f64, height as f64));
         if std::env::var_os("READ_REST").is_some() {
             thread::sleep(Duration::from_secs(4));
-            engine.wake_reader();
+            engine.wake_reader(Duration::ZERO);
             thread::sleep(Duration::from_millis(150));
         }
         let started = Instant::now();

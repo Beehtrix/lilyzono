@@ -6,7 +6,7 @@ import { tensors, uploadPixels } from '../core/imaging.js';
 import { isNonTextLineRegion } from '../cleanup/line-filter.js';
 import { spreadSlices } from './spread-split.js';
 import { editorCore } from '../core/wasm.js';
-import { engineReads, engineReadViews, stopEngineReads } from '../models/native-engine.js';
+import { engineReadHeld, engineReads, engineReadViews, stopEngineReads } from '../models/native-engine.js';
 import { modelSaved } from '../models/pinned-fetch.js';
 import { requireOffscreen2d } from '../types/dom.js';
 import { asPixelBox, type DetectedLayoutEntry, type PixelBox, type ProgressCallback } from '../types/domain.js';
@@ -45,13 +45,15 @@ async function detectViews(
   views: readonly DetectorView[],
   progress: ProgressCallback,
   cpuOnly: boolean,
+  picture?: string,
 ): Promise<DetectionBoxTuple[][]> {
   if (!views.length) return [];
   if (await engineReads(detectorSaved, progress)) {
     try {
       const { width, height } = image;
-      const { data } = requireOffscreen2d(image).getImageData(0, 0, width, height);
-      const found = await engineReadViews(data, width, height, views, cpuOnly);
+      const pixels = (): Uint8ClampedArray<ArrayBuffer> => requireOffscreen2d(image).getImageData(0, 0, width, height).data;
+      const known = picture && await engineReadHeld(picture, width, height, views, cpuOnly);
+      const found = known || await engineReadViews(pixels(), width, height, views, cpuOnly);
       return found.map(rows => Array.from({ length: rows.length / 6 }, (_, i) =>
         Array.from(rows.subarray(i * 6, i * 6 + 6)) as DetectionBoxTuple));
     } catch (error) {
@@ -115,6 +117,7 @@ async function findRegions(
   reviewStartedAt?: number,
   sfxMode: EffectSearch = 'remove',
   cpuOnly = false,
+  picture?: string,
 ): Promise<{ regions: DetectionBoxTuple[]; balloons: DetectionBoxTuple[] }> {
   progress('Đang tìm vùng chữ…');
   const core = await editorCore();
@@ -123,7 +126,7 @@ async function findRegions(
   const spread = spreadSlices(width, height);
   const slices = spread.length > 1 ? spread : [];
   const views = sfxMode === 'remove' ? effectViews(width, height) : [];
-  const [primary, ...parts] = await detectViews(image, [{ left: 0, top: 0, width, height }, ...slices, ...views], progress, cpuOnly);
+  const [primary, ...parts] = await detectViews(image, [{ left: 0, top: 0, width, height }, ...slices, ...views], progress, cpuOnly, picture);
   const whole = (view: DetectorView, index: number): DetectionBoxTuple[] => wholeDetections(parts[index], view, width, height);
   primary.push(...slices.flatMap(whole));
   const crops = views.map((view, index) => whole(view, slices.length + index));
@@ -175,8 +178,16 @@ export async function comicLayout(
   reviewStartedAt?: number,
   sfxMode: EffectSearch = 'remove',
   cpuOnly = false,
+  picture?: string,
+  onFound?: (regions: Array<Pick<DetectedLayoutEntry, 'kind' | 'source'>>) => Promise<void>,
 ): Promise<DetectedLayoutEntry[]> {
-  const { regions, balloons } = await findRegions(image, rtl, progress, reviewStartedAt, sfxMode, cpuOnly);
+  const { regions, balloons } = await findRegions(image, rtl, progress, reviewStartedAt, sfxMode, cpuOnly, picture);
+  const found = regions.map(region => ({
+    kind: region[5] === 1 ? 'dialogue' as const : 'free_text' as const,
+    source: relativeBox(edges(region), image.width, image.height),
+  }));
+  // Whoever reads them can begin while their surroundings are looked at.
+  await onFound?.(found);
   const rooms = await letteringRooms(
     regions.map(region => ({ ...edges(region), label: region[5] })),
     balloons.map(edges),
@@ -186,18 +197,17 @@ export async function comicLayout(
       ? await detectRectangularPanels(requireOffscreen2d(image), regions.map(edges))
       : [];
   const traits = regionTraits(regions, balloons);
-  return regions.map((region, index) => {
+  return regions.map((_, index) => {
     const { support, balloon } = traits[index];
     const panel = panels[index];
     return {
-      kind: region[5] === 1 ? 'dialogue' : 'free_text',
+      ...found[index],
       ...(panel ? { panel: relativeBox(panel, image.width, image.height) } : {}),
       // Supplemental detections promoted by corroborating views or stroke shape.
       ...(support === 'detected' ? {} : { outlinedEffect: true }),
       ...(support === 'small' ? { corroboratedSmall: true } : {}),
       ...(balloon ? { balloon: relativeBox(edges(balloon), image.width, image.height) } : {}),
       ja: '',
-      source: relativeBox(edges(region), image.width, image.height),
       room: relativeBox(rooms[index], image.width, image.height),
     };
   });

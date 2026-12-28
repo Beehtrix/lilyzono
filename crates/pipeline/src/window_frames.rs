@@ -5,12 +5,13 @@
 //! area has stayed still for [`STABLE_MS`], and a change cancels the work in
 //! progress. Job ids let the interface abort the matching `AbortController`.
 
+pub mod changes;
 pub mod live;
 pub mod picture;
 
 /// Time the area must stay unchanged before its frame is sent. Reading takes longer than this
 /// after it, so a scroll that goes on is noticed before anything is sent to a translator.
-pub const STABLE_MS: f64 = 100.0;
+pub const STABLE_MS: f64 = 60.0;
 /// A luma-grid difference above this counts as a scroll or page turn.
 pub const CHANGE_THRESHOLD: f64 = 0.004;
 /// Smallest width and height, in window pixels, of an area worth translating.
@@ -233,7 +234,7 @@ mod tests {
                 ..FrameStep::default()
             }
         );
-        assert_eq!(frames.sample(&STILL, 60.0).start, None);
+        assert_eq!(frames.sample(&STILL, 40.0).start, None);
         assert!(frames.settling());
         let step = frames.sample(&STILL, 100.0);
         assert!(!step.moved);

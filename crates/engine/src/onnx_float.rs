@@ -16,10 +16,10 @@ use crate::onnx_edit::{graph, parse, put_bytes, put_int, varint, with_graph};
 use half::f16;
 use std::collections::{HashMap, HashSet};
 
-const FLOAT: u64 = 1;
+pub(crate) const FLOAT: u64 = 1;
 const UINT8: u64 = 2;
 const INT8: u64 = 3;
-const INT64: u64 = 7;
+pub(crate) const INT64: u64 = 7;
 const FLOAT16: u64 = 10;
 
 /// The numbers a graph works in.
@@ -45,16 +45,16 @@ pub struct Changes<'a> {
 pub const POSITION: &str = "position";
 
 #[derive(Clone)]
-struct Tensor {
-    dims: Vec<u64>,
-    kind: u64,
-    name: String,
+pub(crate) struct Tensor {
+    pub dims: Vec<u64>,
+    pub kind: u64,
+    pub name: String,
     /// Little-endian values, as in `raw_data`.
-    data: Vec<u8>,
+    pub data: Vec<u8>,
 }
 
 #[derive(Clone)]
-struct Attribute {
+pub(crate) struct Attribute {
     name: String,
     /// The value, when it is a tensor.
     tensor: Option<Tensor>,
@@ -63,12 +63,12 @@ struct Attribute {
 }
 
 #[derive(Clone, Default)]
-struct Op {
-    inputs: Vec<String>,
-    outputs: Vec<String>,
-    name: String,
-    kind: String,
-    attributes: Vec<Attribute>,
+pub(crate) struct Op {
+    pub inputs: Vec<String>,
+    pub outputs: Vec<String>,
+    pub name: String,
+    pub kind: String,
+    pub attributes: Vec<Attribute>,
     /// Fields such as the domain, copied as they are.
     rest: Vec<u8>,
 }
@@ -150,7 +150,7 @@ impl Tensor {
         }
     }
 
-    fn of(name: String, dims: Vec<u64>, values: &[f32]) -> Tensor {
+    pub fn of(name: String, dims: Vec<u64>, values: &[f32]) -> Tensor {
         Tensor {
             dims,
             kind: FLOAT,
@@ -175,7 +175,7 @@ impl Tensor {
 }
 
 impl Op {
-    fn new(kind: &str, inputs: Vec<String>, output: &str) -> Op {
+    pub fn new(kind: &str, inputs: Vec<String>, output: &str) -> Op {
         Op {
             inputs,
             outputs: vec![output.into()],
@@ -245,7 +245,7 @@ impl Attribute {
         Ok(attribute)
     }
 
-    fn int(name: &str, value: u64) -> Attribute {
+    pub fn int(name: &str, value: u64) -> Attribute {
         let mut body = Vec::new();
         put_bytes(&mut body, 1, name.as_bytes());
         put_int(&mut body, 3, value);
@@ -271,7 +271,7 @@ impl Attribute {
 }
 
 /// ValueInfoProto of a tensor.
-fn value_info(name: &str, kind: u64, dims: &[u64]) -> Vec<u8> {
+pub(crate) fn value_info(name: &str, kind: u64, dims: &[u64]) -> Vec<u8> {
     let (mut shape, mut tensor, mut of, mut out) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for &dim in dims {
         let mut body = Vec::new();
@@ -314,15 +314,47 @@ fn halved_info(bytes: &[u8]) -> Result<Vec<u8>, String> {
     inside(bytes, &[2, 1])
 }
 
-struct Graph {
-    ops: Vec<Op>,
-    weights: HashMap<String, Tensor>,
-    inputs: Vec<Vec<u8>>,
-    outputs: Vec<Vec<u8>>,
-    rest: Vec<u8>,
+pub(crate) struct Graph {
+    pub ops: Vec<Op>,
+    pub weights: HashMap<String, Tensor>,
+    pub inputs: Vec<Vec<u8>>,
+    pub outputs: Vec<Vec<u8>>,
+    pub rest: Vec<u8>,
 }
 
 impl Graph {
+    #[cfg(test)]
+    pub fn model(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        put_int(&mut out, 1, 8);
+        put_bytes(&mut out, 7, &self.bytes());
+        out
+    }
+
+    pub fn of(model: &[u8]) -> Result<Graph, String> {
+        let (_, whole) = graph(model)?;
+        Graph::parse(&model[whole.body.0..whole.body.1])
+    }
+
+    /// Where the operation stands that makes this value.
+    pub fn at(&self, value: &str) -> Result<usize, String> {
+        let found = self.ops.iter().position(|op| op.output() == value);
+        found.ok_or_else(|| format!("The model has no {value}"))
+    }
+
+    pub fn op(&self, value: &str) -> Result<&Op, String> {
+        Ok(&self.ops[self.at(value)?])
+    }
+
+    /// Whatever takes `old` takes `new`.
+    pub fn replace(&mut self, old: &str, new: &str) {
+        for op in &mut self.ops {
+            for input in op.inputs.iter_mut().filter(|input| *input == old) {
+                *input = new.into();
+            }
+        }
+    }
+
     fn parse(bytes: &[u8]) -> Result<Graph, String> {
         let mut graph = Graph {
             ops: Vec::new(),
@@ -388,7 +420,7 @@ impl Graph {
             .collect()
     }
 
-    fn unquantized(&mut self) -> Result<(), String> {
+    pub fn unquantized(&mut self) -> Result<(), String> {
         let producers = self.producers();
         let mut users: HashMap<&str, Vec<usize>> = HashMap::new();
         for (index, op) in self.ops.iter().enumerate() {
@@ -552,17 +584,9 @@ impl Graph {
     }
 
     fn only_at(&mut self, value: &str) -> Result<(), String> {
-        let at = self
-            .ops
-            .iter()
-            .position(|op| op.output() == value)
-            .ok_or(format!("The model has no {value}"))?;
+        let at = self.at(value)?;
         let one = format!("{value}_at");
-        for op in &mut self.ops {
-            for input in op.inputs.iter_mut().filter(|input| *input == value) {
-                input.clone_from(&one);
-            }
-        }
+        self.replace(value, &one);
         let mut gather = Op::new("Gather", vec![value.into(), POSITION.into()], &one);
         gather.attributes.push(Attribute::int("axis", 1));
         self.ops.insert(at + 1, gather);
@@ -602,12 +626,26 @@ impl Graph {
         self.inputs = inputs;
         Ok(())
     }
+
+    /// `model` with this graph in place of its own, once nothing in it works in 8 bits.
+    pub fn finish(mut self, model: &[u8], numbers: Numbers) -> Result<Vec<u8>, String> {
+        let (fields, whole) = graph(model)?;
+        if numbers == Numbers::HalfFloats {
+            self.halved()?;
+        }
+        for op in self.ops.iter_mut().filter(|op| op.kind == "Reshape") {
+            // DirectML answers E_INVALIDARG for a size of -1 with it. No size here is 0.
+            op.attributes
+                .retain(|attribute| attribute.name != "allowzero");
+        }
+        self.prune()?;
+        Ok(with_graph(model, &fields, whole, &self.bytes()))
+    }
 }
 
 /// The model with these changes, working in `numbers`.
 pub fn rewrite(model: &[u8], changes: &Changes, numbers: Numbers) -> Result<Vec<u8>, String> {
-    let (fields, whole) = graph(model)?;
-    let mut graph = Graph::parse(&model[whole.body.0..whole.body.1])?;
+    let mut graph = Graph::of(model)?;
     if let Some(outputs) = changes.outputs {
         graph.outputs = outputs
             .iter()
@@ -631,16 +669,7 @@ pub fn rewrite(model: &[u8], changes: &Changes, numbers: Numbers) -> Result<Vec<
     if numbers != Numbers::Bytes {
         graph.unquantized()?;
     }
-    if numbers == Numbers::HalfFloats {
-        graph.halved()?;
-    }
-    for op in graph.ops.iter_mut().filter(|op| op.kind == "Reshape") {
-        // DirectML answers E_INVALIDARG for a size of -1 with it. No size here is 0.
-        op.attributes
-            .retain(|attribute| attribute.name != "allowzero");
-    }
-    graph.prune()?;
-    Ok(with_graph(model, &fields, whole, &graph.bytes()))
+    graph.finish(model, numbers)
 }
 
 #[cfg(test)]
@@ -692,10 +721,7 @@ mod tests {
             outputs: vec![value_info("z", FLOAT, &[1, 1, 2])],
             rest: Vec::new(),
         };
-        let mut out = Vec::new();
-        put_int(&mut out, 1, 8);
-        put_bytes(&mut out, 7, &graph.bytes());
-        out
+        graph.model()
     }
 
     fn rewritten(changes: &Changes, numbers: Numbers) -> Graph {

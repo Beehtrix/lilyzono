@@ -48,9 +48,12 @@ export async function reportStep(session: number, job: number, step: 'reading' |
   await ask('POST', '/report', { session, job, step }, note);
 }
 
-/** Ends a job. The picture is laid over the window; without one, nothing was found. */
-export async function finishFrame(session: number, job: number, picture?: ImageData, stats?: string): Promise<void> {
-  await ask('POST', '/finish', { session, job, ...(stats ? { stats } : {}) }, picture?.data as Uint8ClampedArray<ArrayBuffer> | undefined);
+/** The name by which the app's engine knows the frame of a job, see desktop/src/follow.rs. */
+export const pictureName = (session: number, job: number): string => `${session}-${job}`;
+
+/** Ends a job. The frame with these changes is laid over the window; without any given, nothing was found. */
+export async function finishFrame(session: number, job: number, changes?: Uint8Array<ArrayBuffer>, stats?: string): Promise<void> {
+  await ask('POST', '/finish', { session, job, ...(stats ? { stats } : {}) }, changes);
 }
 
 export async function scanPage(session: number, index: number): Promise<File> {

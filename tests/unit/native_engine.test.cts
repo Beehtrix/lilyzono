@@ -11,7 +11,7 @@ function context(search:string,routes:Record<string,(init:any)=>any>,clock?:{now
     const {status=200,body,headers={}}=reply(init);
     return {ok:status<300,status,json:async()=>body,text:async()=>String(body),arrayBuffer:async()=>body.buffer,headers:{get:(k:string)=>headers[k]??null}};
   };
-  const api=runInNewContext(code,{location:{search},fetch,performance:clock?{now:()=>clock.now}:performance,setTimeout:clock?(fn:()=>void,ms:number)=>{clock.now+=ms;setImmediate(fn);}:setTimeout,AbortSignal,Blob,Float32Array,Uint32Array,Uint8Array,ArrayBuffer,console:{warn(){}}});
+  const api=runInNewContext(code,{location:{search},fetch,performance:clock?{now:()=>clock.now}:performance,setTimeout:clock?(fn:()=>void,ms:number)=>{clock.now+=ms;setImmediate(fn);}:setTimeout,AbortSignal,Blob,Float32Array,Uint32Array,Uint8Array,Uint8ClampedArray,ArrayBuffer,console:{warn(){}}});
   return {api,calls};
 }
 const ready={engine:'0.1.0',state:{phase:'ready'},highres:'cuda',lama:'cuda'};
@@ -190,7 +190,11 @@ test('the app reads text when its reader is ready, and the browser when it canno
   const found=await api.engineReadViews(new Uint8ClampedArray(32),4,2,views,false);
   assert.deepEqual([found.length,found[1][0]],[2,1800]);
   assert.ok(calls.includes('POST https://lilyzono-engine.localhost/read/views?width=4&height=2&views=0,0,4,2;1,0,2,2&device=gpu'));
+  // A picture the app has itself is only named; one it let go of is no error.
+  assert.equal((await api.engineReadHeld('1-7',4,2,views,false))[1][0],1800);
+  assert.ok(calls.at(-1)!.endsWith('/read/views?width=4&height=2&views=0,0,4,2;1,0,2,2&device=gpu&picture=1-7'));
   rows=rows.slice(1);
+  assert.equal(await api.engineReadHeld('1-7',4,2,views,false),undefined);
   await assert.rejects(api.engineReadViews(new Uint8ClampedArray(32),4,2,views,false),/wrong size/);
   const crop={data:new Uint8ClampedArray(12),width:3,height:1};
   assert.deepEqual(Array.from(await api.engineReadCrops([crop,crop],true),(read:any)=>read.text+read.confidence),['あ0.9','い0.8']);

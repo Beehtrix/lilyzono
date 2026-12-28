@@ -59,6 +59,8 @@ export interface JapaneseWorkerInputMap {
     rtl?: boolean;
     recognize?: boolean;
     reviewStartedAt?: number;
+    /** The app's engine has this image under this name. */
+    picture?: string;
   };
   'ocr-regions': {
     image: Blob;

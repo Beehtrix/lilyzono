@@ -1,10 +1,9 @@
 //! Finds and reads the text of a page: the light comic detector and MangaOCR, which Studio
 //! otherwise runs in the browser on the processor, one balloon after another.
 //!
-//! On a graphics card both work in 16-bit floats (see [`onnx_float`]) and up to [`BATCH`] crops
-//! are read at once. The decoder has no cache and takes all of a reading's tokens at each step, so
-//! its sessions have a fixed length: DirectML prepares a graph once for each size it sees. Without
-//! a usable card the published 8-bit models run on the processor, each crop on its own, because
+//! On a graphics card both work in 16-bit floats (see [`onnx_float`]), up to 32 crops are read at
+//! once, and the decoder remembers what it worked out for the tokens before (see [`onnx_steps`]).
+//! All sizes are fixed: DirectML prepares a graph once for each size it sees. Without a usable card the published 8-bit models run on the processor, each crop on its own, because
 //! dynamic quantization would let the crops of a batch change each other's text.
 //!
 //! The models are the ones Studio uses, from the same pinned commits. Cutting crops and choosing
@@ -13,6 +12,7 @@
 use crate::{
     Device, Engine, RETRY_AFTER, cpu_threads, files, lock,
     onnx_float::{Changes, Numbers, POSITION, rewrite},
+    onnx_steps::{self, MASK, PLACES, SCORES, TOKEN},
     packs,
 };
 use half::{f16, slice::HalfFloatSliceExt};
@@ -22,6 +22,7 @@ use lilyzono_pipeline::{
 };
 use ort::{
     ep,
+    memory::{AllocationDevice, AllocatorType, MemoryInfo, MemoryType},
     session::{Session, builder::GraphOptimizationLevel},
     value::{DynValue, Tensor},
 };
@@ -68,17 +69,28 @@ const FOUND: [(&str, &[u64]); 2] = [("view_74", &[1, 900]), ("stack_10", &[1, 30
 const LAST_HIDDEN: &str =
     "/decoder/bert/encoder/layer.1/output/LayerNorm/LayerNormalization_output_0";
 
-const BATCH: usize = 16;
-/// Lengths of the decoder's sessions on a card. Few texts outgrow the third, so the last is
-/// opened when one does.
-const LENGTHS: [usize; 4] = [16, 32, 64, manga::LONGEST];
+/// What a card reads at once. Its work for a token hardly grows with the number of readings, that
+/// for a picture does.
+const SIZES: onnx_steps::Sizes = onnx_steps::Sizes {
+    looked: 8,
+    looks: 5,
+    seen: SEEN,
+    memory: manga::LONGEST,
+    steps: 8,
+};
+/// Added to the score of a place that is not to be looked at. 16-bit floats have it.
+const HIDDEN: f32 = -65504.0;
 /// Places the encoder makes of a crop.
-const PLACES: usize = 197;
+const SEEN: usize = 197;
 const PIXELS: usize = 3 * manga::SIDE * manga::SIDE;
 /// A card that takes longer than this for a batch of pictures is slower than a processor.
 const SLOWEST: Duration = Duration::from_millis(1000);
-/// How long [`Engine::wake_reader`] keeps a card busy.
-const AWAKE: Duration = Duration::from_millis(250);
+/// How long [`Engine::wake_reader`] keeps a card busy, unless something is read before.
+const WAKING: Duration = Duration::from_millis(250);
+/// How often a card that is to stay awake gets a view to look at. On an RTX 4060 Laptop nine views
+/// took 230 ms after a rest, 180 ms with a view every 100 ms, 120 ms at 50 ms and 90 ms at 25 ms,
+/// where it draws 16 W instead of 7 W.
+const GLANCE: Duration = Duration::from_millis(25);
 /// A picture a view is made of, or a crop, has at most this many pixels.
 const LARGEST: usize = 1 << 26;
 
@@ -87,10 +99,23 @@ struct Models {
     numbers: Numbers,
     detector: Session,
     encoder: Session,
-    /// By length on a card; on the processor one takes every length.
-    decoders: Vec<(usize, Option<Session>)>,
-    decoder: Vec<u8>,
+    decoder: Decoder,
     vocabulary: Vocabulary,
+    /// A view of nothing.
+    white: DynValue,
+}
+
+enum Decoder {
+    /// For the processor: takes all tokens of a reading at each step, as published.
+    Whole(Session),
+    /// For a card: takes one token and finds several more, with what the ones before it left.
+    Steps {
+        session: Session,
+        /// Where the card keeps values.
+        device: MemoryInfo<'static>,
+        /// Of the last reading. The places a new one has not reached are masked.
+        memory: Vec<DynValue>,
+    },
 }
 
 #[derive(Default)]
@@ -107,6 +132,8 @@ pub(crate) struct Reader {
     trouble: Mutex<Option<String>>,
     /// Requests that wait or run, so that keeping the card awake gives way.
     asked: AtomicUsize,
+    /// Until when the card is kept busy, and until when awake. None when nothing does so.
+    awake: Mutex<Option<[Instant; 2]>>,
 }
 
 impl Reader {
@@ -197,120 +224,211 @@ fn each<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> 
     })
 }
 
-impl Models {
-    fn detect(&mut self, input: Vec<f32>, view: &View) -> Result<Vec<Detection>, String> {
-        let side = detections::INPUT_SIDE;
-        let images = tensor(self.numbers, vec![1, 3, side, side], input)?;
-        let outputs = self
-            .detector
-            .run(ort::inputs!["images" => images])
-            .map_err(error)?;
-        let [scores, boxes] = FOUND.map(|(name, dims)| {
-            let count = dims.iter().product::<u64>() as usize;
-            floats(self.numbers, &outputs[name], count)
-        });
-        Ok(detections::found(&scores?, &boxes?, view))
-    }
+/// A reading, and whether it goes on.
+type Going = (Reading, bool);
 
-    fn encode(&mut self, pixels: Vec<f32>) -> Result<DynValue, String> {
-        let dims = vec![pixels.len() / PIXELS, 3, manga::SIDE, manga::SIDE];
-        let images = tensor(self.numbers, dims, pixels)?;
-        let mut outputs = self
-            .encoder
-            .run(ort::inputs!["pixel_values" => images])
-            .map_err(error)?;
-        outputs
-            .remove("last_hidden_state")
-            .ok_or("MangaOCR returned no hidden states".into())
-    }
-
-    /// The scores for the token after `at` tokens, for each reading of the batch.
-    fn step(
-        &mut self,
-        engine: &Engine,
-        hidden: &DynValue,
-        rows: usize,
-        at: usize,
-        token: impl Fn(usize, usize) -> i64,
-    ) -> Result<Vec<f32>, String> {
-        let fixed = self.numbers != Numbers::Bytes;
-        let slot = if fixed {
-            LENGTHS
-                .iter()
-                .position(|&length| at <= length)
-                .ok_or("The text is too long")?
-        } else {
-            0
+/// Gives each reading the scores of its next `steps` tokens, one after another, until it ends.
+fn go_on(
+    readings: &mut [Going],
+    scores: &DynValue,
+    numbers: Numbers,
+    [steps, size]: [usize; 2],
+) -> Result<(), String> {
+    fn share<T: Sync>(
+        readings: &mut [Going],
+        scores: &[T],
+        [steps, size]: [usize; 2],
+        floats: impl Fn(&[T]) -> Vec<f32> + Copy + Send + Sync,
+    ) -> bool {
+        let work = move |((reading, going), scores): (&mut Going, &[T])| {
+            for scores in scores.chunks(size) {
+                if !*going {
+                    break;
+                }
+                let scores = floats(scores);
+                // A card that stopped responding can report success and return anything.
+                if scores.iter().any(|v| !v.is_finite()) {
+                    return false;
+                }
+                *going = reading.next(&scores);
+            }
+            true
         };
-        let length = if fixed { LENGTHS[slot] } else { at };
-        if self.decoders[slot].1.is_none() {
-            let session = engine.reader_session(
-                &self.decoder,
-                self.provider,
-                &[
-                    ("batch_size", BATCH),
-                    ("decoder_sequence_length", length),
-                    ("encoder_sequence_length", PLACES),
-                ],
-            )?;
-            self.decoders[slot].1 = Some(session);
+        let own = steps * size;
+        if scores.len() < readings.len() * own {
+            return false;
         }
-        let ids: Vec<i64> = (0..rows)
-            .flat_map(|row| (0..length).map(move |i| (row, i)))
-            .map(|(row, i)| if i < at { token(row, i) } else { 0 })
-            .collect();
-        let ids = Tensor::from_array((vec![rows, length], ids)).map_err(error)?;
-        let position = Tensor::from_array((vec![1usize], vec![at as i64 - 1])).map_err(error)?;
-        let decoder = self.decoders[slot].1.as_mut().expect("opened above");
-        let outputs = decoder
-            .run(ort::inputs![
-                "input_ids" => ids,
-                "encoder_hidden_states" => hidden,
-                POSITION => position,
-            ])
-            .map_err(error)?;
-        floats(
-            self.numbers,
-            &outputs["logits"],
-            rows * self.vocabulary.len(),
-        )
+        let part = readings.len().div_ceil(cpu_threads().max(1)).max(1);
+        thread::scope(|scope| {
+            let parts: Vec<_> = readings
+                .chunks_mut(part)
+                .zip(scores.chunks(part * own))
+                .map(|(readings, scores)| {
+                    scope.spawn(move || readings.iter_mut().zip(scores.chunks(own)).all(work))
+                })
+                .collect();
+            parts.into_iter().all(|part| part.join().unwrap_or(false))
+        })
+    }
+    let sizes = [steps, size];
+    let good = match numbers {
+        Numbers::HalfFloats => {
+            let scores = scores.try_extract_tensor::<f16>().map_err(error)?.1;
+            share(readings, scores, sizes, |half| half.to_f32_vec())
+        }
+        _ => {
+            let scores = scores.try_extract_tensor::<f32>().map_err(error)?.1;
+            share(readings, scores, sizes, <[f32]>::to_vec)
+        }
+    };
+    good.then_some(())
+        .ok_or("The page reader returned no result".into())
+}
+
+fn found_in(
+    detector: &mut Session,
+    numbers: Numbers,
+    images: &DynValue,
+    view: &View,
+) -> Result<Vec<Detection>, String> {
+    let outputs = detector
+        .run(ort::inputs!["images" => images])
+        .map_err(error)?;
+    let [scores, boxes] = FOUND.map(|(name, dims)| {
+        let count = dims.iter().product::<u64>() as usize;
+        floats(numbers, &outputs[name], count)
+    });
+    Ok(detections::found(&scores?, &boxes?, view))
+}
+
+impl Models {
+    fn detect(&mut self, images: &DynValue, view: &View) -> Result<Vec<Detection>, String> {
+        found_in(&mut self.detector, self.numbers, images, view)
+    }
+
+    fn glance(&mut self) -> Result<(), String> {
+        let view = View {
+            left: 0.0,
+            top: 0.0,
+            width: 1.0,
+            height: 1.0,
+        };
+        found_in(&mut self.detector, self.numbers, &self.white, &view).map(drop)
+    }
+
+    /// What the decoder needs of these pictures, one plane each, by run of the encoder.
+    fn encode(&mut self, pictures: &[Vec<f32>]) -> Result<Vec<Vec<DynValue>>, String> {
+        // On a card a run always has the size its session was prepared for.
+        let (at_once, names) = match self.decoder {
+            Decoder::Whole(_) => (1, vec!["last_hidden_state".to_owned()]),
+            Decoder::Steps { .. } => (SIZES.looked, onnx_steps::picture().collect()),
+        };
+        let mut looks = Vec::new();
+        for part in pictures.chunks(at_once) {
+            let mut pixels = Vec::with_capacity(at_once * PIXELS);
+            for picture in part {
+                for _ in 0..3 {
+                    pixels.extend_from_slice(picture);
+                }
+            }
+            pixels.resize(at_once * PIXELS, 0.0);
+            let dims = vec![at_once, 3, manga::SIDE, manga::SIDE];
+            let images = tensor(self.numbers, dims, pixels)?;
+            let mut outputs = self
+                .encoder
+                .run(ort::inputs!["pixel_values" => images])
+                .map_err(error)?;
+            let made = names.iter().map(|name| outputs.remove(name));
+            let made: Option<Vec<DynValue>> = made.collect();
+            looks.push(made.ok_or("MangaOCR returned nothing for the picture")?);
+        }
+        Ok(looks)
     }
 
     /// Reads these pictures, one plane each, at once.
-    fn read(&mut self, engine: &Engine, pictures: &[Vec<f32>]) -> Result<Vec<Read>, String> {
-        // On a card the batch always has the size its sessions were prepared for.
-        let rows = if self.numbers == Numbers::Bytes {
-            pictures.len()
-        } else {
-            BATCH
-        };
-        let mut pixels = Vec::with_capacity(rows * PIXELS);
-        for picture in pictures {
-            for _ in 0..3 {
-                pixels.extend_from_slice(picture);
-            }
-        }
-        pixels.resize(rows * PIXELS, 0.0);
-        let hidden = self.encode(pixels)?;
-        let mut readings: Vec<(Reading, bool)> = pictures
+    fn read(&mut self, pictures: &[Vec<f32>]) -> Result<Vec<Read>, String> {
+        let looks = self.encode(pictures)?;
+        let mut readings: Vec<Going> = pictures
             .iter()
             .map(|_| (Reading::default(), true))
             .collect();
-        let mut at = 1;
-        while readings.iter().any(|(_, going)| *going) {
-            let token = |row: usize, i: usize| {
-                let tokens = readings.get(row).map(|(reading, _)| &reading.tokens);
-                tokens
-                    .and_then(|tokens| tokens.get(i))
-                    .copied()
-                    .unwrap_or(0)
-            };
-            let scores = self.step(engine, &hidden, rows, at, token)?;
-            let size = self.vocabulary.len();
-            for ((reading, going), scores) in readings.iter_mut().zip(scores.chunks(size)) {
-                *going = *going && reading.next(scores);
+        let (numbers, size) = (self.numbers, self.vocabulary.len());
+        match &mut self.decoder {
+            Decoder::Whole(session) => {
+                let (picture, reading) = (&looks[0][0], &mut readings[..1]);
+                while reading[0].1 {
+                    let tokens = reading[0].0.tokens.clone();
+                    let (at, last) = (tokens.len(), tokens.len() as i64 - 1);
+                    let ids = Tensor::from_array((vec![1, at], tokens)).map_err(error)?;
+                    let position = Tensor::from_array((vec![1usize], vec![last])).map_err(error)?;
+                    let outputs = session
+                        .run(ort::inputs![
+                            "input_ids" => ids,
+                            "encoder_hidden_states" => picture,
+                            POSITION => position,
+                        ])
+                        .map_err(error)?;
+                    go_on(reading, &outputs[SCORES], numbers, [1, size])?;
+                }
             }
-            at += 1;
+            Decoder::Steps {
+                session,
+                device,
+                memory,
+            } => {
+                // What is bound goes to the card then, so the pictures do only once.
+                let mut binding = session.create_binding().map_err(error)?;
+                for run in 0..SIZES.looks {
+                    // The readings of a run that is not needed are not looked at.
+                    let look = looks.get(run).unwrap_or(&looks[0]);
+                    for (name, value) in onnx_steps::picture().zip(look) {
+                        let name = onnx_steps::look(&name, run);
+                        binding.bind_input(name, value).map_err(error)?;
+                    }
+                }
+                let near = MemoryInfo::default();
+                binding
+                    .bind_output_to_device(SCORES, &near)
+                    .map_err(error)?;
+                let mut at = 0;
+                while readings.iter().any(|(_, going)| *going) {
+                    let token = |row| {
+                        let reading: Option<&Going> = readings.get(row);
+                        reading.and_then(|(reading, _)| reading.tokens.get(at).copied())
+                    };
+                    let ids = (0..SIZES.rows()).map(|row| token(row).unwrap_or(0));
+                    let ids = Tensor::from_array(([SIZES.rows(), 1], ids.collect::<Vec<i64>>()));
+                    let places = (at..at + SIZES.steps).map(|place| place as i64);
+                    let places = Tensor::from_array(([SIZES.steps, 1], places.collect::<Vec<_>>()));
+                    let empty = SIZES.memory - at;
+                    let mask = (0..SIZES.memory).map(|i| if i < empty { HIDDEN } else { 0.0 });
+                    let mask = tensor(numbers, vec![1, 1, 1, SIZES.memory], mask.collect())?;
+                    binding
+                        .bind_input(TOKEN, &ids.map_err(error)?)
+                        .map_err(error)?;
+                    binding
+                        .bind_input(PLACES, &places.map_err(error)?)
+                        .map_err(error)?;
+                    binding.bind_input(MASK, &mask).map_err(error)?;
+                    for (value, (past, next, _)) in memory.iter().zip(onnx_steps::memory(SIZES)) {
+                        binding.bind_input(past, value).map_err(error)?;
+                        // Anew each time: otherwise a run writes over what the last one left, which
+                        // is what it reads.
+                        binding.bind_output_to_device(next, device).map_err(error)?;
+                    }
+                    let mut outputs = session.run_binding(&binding).map_err(error)?;
+                    go_on(
+                        &mut readings,
+                        &outputs[SCORES],
+                        numbers,
+                        [SIZES.steps, size],
+                    )?;
+                    let left = onnx_steps::memory(SIZES).map(|(_, next, _)| outputs.remove(next));
+                    let left: Option<Vec<DynValue>> = left.collect();
+                    *memory = left.ok_or("MangaOCR returned no memory of the text")?;
+                    at += SIZES.steps;
+                }
+            }
         }
         Ok(readings
             .iter()
@@ -323,21 +441,12 @@ impl Models {
 
     /// Runs everything a page needs once: the first run of a session is slow, and a card may
     /// accept a model and then fail to run it.
-    fn try_out(&mut self, engine: &Engine) -> Result<(), String> {
-        let side = detections::INPUT_SIDE;
-        let view = View {
-            left: 0.0,
-            top: 0.0,
-            width: 1.0,
-            height: 1.0,
-        };
-        self.detect(vec![1.0; 3 * side * side], &view)?;
-        let hidden = self.encode(vec![1.0; BATCH * PIXELS])?;
-        for length in &LENGTHS[..LENGTHS.len() - 1] {
-            self.step(engine, &hidden, BATCH, *length, |_, _| manga::START)?;
-        }
+    fn try_out(&mut self) -> Result<(), String> {
+        self.glance()?;
+        let blank = vec![vec![1.0; PIXELS / 3]; SIZES.looked];
+        self.read(&blank)?;
         let started = Instant::now();
-        self.encode(vec![1.0; BATCH * PIXELS])?;
+        self.encode(&blank)?;
         if started.elapsed() > SLOWEST {
             return Err("The graphics card is slower than the processor".into());
         }
@@ -409,36 +518,51 @@ impl Engine {
                 outputs: Some(&FOUND),
                 ..Changes::default()
             };
-            let newest = Changes {
-                only_at: Some(LAST_HIDDEN),
-                ..Changes::default()
-            };
-            let batch: &[(&str, usize)] = match numbers {
-                Numbers::Bytes => &[],
-                _ => &[
-                    ("batch_size", BATCH),
-                    ("num_channels", 3),
-                    ("height", manga::SIDE),
-                    ("width", manga::SIDE),
-                ],
-            };
             let session = |model: &[u8], changes: &Changes, dims: &[(&str, usize)]| {
                 self.reader_session(&rewrite(model, changes, numbers)?, provider, dims)
             };
-            let decoder = rewrite(&decoder, &newest, numbers)?;
+            let (encoder, decoder) = if numbers == Numbers::Bytes {
+                let newest = Changes {
+                    only_at: Some(LAST_HIDDEN),
+                    ..Changes::default()
+                };
+                let decoder = rewrite(&decoder, &newest, numbers)?;
+                let decoder = self.reader_session(&decoder, provider, &[])?;
+                let encoder = self.reader_session(&encoder, provider, &[])?;
+                (encoder, Decoder::Whole(decoder))
+            } else {
+                let [encoder, decoder] = onnx_steps::split(&encoder, &decoder, numbers, SIZES)?;
+                let looked = [
+                    ("batch_size", SIZES.looked),
+                    ("num_channels", 3),
+                    ("height", manga::SIDE),
+                    ("width", manga::SIDE),
+                ];
+                let one = [("batch_size", SIZES.rows()), ("decoder_sequence_length", 1)];
+                let device = match provider {
+                    "cuda" => AllocationDevice::CUDA,
+                    _ => AllocationDevice::DIRECTML,
+                };
+                let empty = onnx_steps::memory(SIZES).map(|(.., size)| {
+                    tensor(numbers, size.into(), vec![0.0; size.iter().product()])
+                });
+                let steps = Decoder::Steps {
+                    session: self.reader_session(&decoder, provider, &one)?,
+                    device: MemoryInfo::new(device, 0, AllocatorType::Device, MemoryType::Default)
+                        .map_err(error)?,
+                    memory: empty.collect::<Result<_, _>>()?,
+                };
+                (self.reader_session(&encoder, provider, &looked)?, steps)
+            };
+            let side = detections::INPUT_SIDE;
             Ok::<Models, String>(Models {
                 provider,
                 numbers,
                 detector: session(&detector, &cut, &[("N", 1)])?,
-                encoder: session(&encoder, &Changes::default(), batch)?,
-                decoders: match numbers {
-                    Numbers::Bytes => {
-                        vec![(0, Some(self.reader_session(&decoder, provider, &[])?))]
-                    }
-                    _ => LENGTHS.map(|length| (length, None)).into(),
-                },
+                encoder,
                 decoder,
                 vocabulary: Vocabulary::parse(&vocabulary),
+                white: tensor(numbers, vec![1, 3, side, side], vec![1.0; 3 * side * side])?,
             })
         };
         if device == Device::Gpu && self.active.is_none_or(|pack| pack.id != packs::OPENVINO.id) {
@@ -449,7 +573,7 @@ impl Engine {
                 ("directml", Numbers::HalfFloats)
             };
             let models = open(provider, numbers).and_then(|mut models| {
-                models.try_out(self)?;
+                models.try_out()?;
                 Ok(models)
             });
             match models {
@@ -522,37 +646,56 @@ impl Engine {
     }
 
     /// Something to read is about to come. A card that rests has slowed its clock down, and the
-    /// first tenths of a second of a page would go into raising it.
-    pub fn wake_reader(self: &Arc<Self>) {
-        if self
-            .reader
-            .loaded()
-            .is_none_or(|provider| provider == "cpu")
-        {
+    /// first tenths of a second of a page would go into raising it. For as long as `stay` it is
+    /// kept from slowing down again.
+    pub fn wake_reader(self: &Arc<Self>, stay: Duration) {
+        let loaded = self.reader.loaded();
+        if loaded.is_none_or(|provider| provider == "cpu") {
+            return;
+        }
+        let now = Instant::now();
+        let times = [now + WAKING, now + stay.max(WAKING)];
+        if lock(&self.reader.awake).replace(times).is_some() {
             return;
         }
         let engine = Arc::clone(self);
         thread::spawn(move || {
-            let started = Instant::now();
-            let side = detections::INPUT_SIDE;
-            let view = View {
-                left: 0.0,
-                top: 0.0,
-                width: 1.0,
-                height: 1.0,
-            };
-            while started.elapsed() < AWAKE && engine.reader.asked.load(SeqCst) == 0 {
-                let Ok(mut models) = engine.reader.models[Device::Gpu.index()].try_lock() else {
-                    return;
+            loop {
+                let started = Instant::now();
+                if !engine.glance() {
+                    break;
+                }
+                let took = started.elapsed();
+                let mut awake = lock(&engine.reader.awake);
+                let now = Instant::now();
+                let busy = match *awake {
+                    Some([busy, end]) if now < end => now < busy,
+                    _ => {
+                        *awake = None;
+                        return;
+                    }
                 };
-                let Some(models) = models.as_mut() else {
-                    return;
-                };
-                if models.detect(vec![1.0; 3 * side * side], &view).is_err() {
-                    return;
+                drop(awake);
+                if !busy || engine.reader.asked.load(SeqCst) > 0 {
+                    // A slow card gets as much rest as work.
+                    thread::sleep(GLANCE.saturating_sub(took).max(took));
                 }
             }
+            *lock(&engine.reader.awake) = None;
         });
+    }
+
+    /// Lets the card look at nothing, unless it has work. False when it cannot.
+    fn glance(&self) -> bool {
+        if self.reader.asked.load(SeqCst) > 0 {
+            return true;
+        }
+        let Ok(mut models) = self.reader.models[Device::Gpu.index()].try_lock() else {
+            return true;
+        };
+        models
+            .as_mut()
+            .is_some_and(|models| models.glance().is_ok())
     }
 
     /// What the detector finds in each view of an RGBA page, surest first.
@@ -564,18 +707,54 @@ impl Engine {
         views: &[View],
         device: Device,
     ) -> Result<(Vec<Vec<Detection>>, &'static str), String> {
+        self.read_views_while(rgba, [width, height], views, device, &|| true)
+    }
+
+    /// The same, but it ends early when the result is no longer `wanted`.
+    pub(crate) fn read_views_while(
+        &self,
+        rgba: &[u8],
+        [width, height]: [usize; 2],
+        views: &[View],
+        device: Device,
+        wanted: &dyn Fn() -> bool,
+    ) -> Result<(Vec<Vec<Detection>>, &'static str), String> {
         if width.saturating_mul(height) > LARGEST {
             return Err("The page is too large".into());
         }
-        let inputs = each(views, |view| detections::input(rgba, width, height, view));
-        let inputs: Option<Vec<Vec<f32>>> = inputs.into_iter().collect();
-        let inputs = inputs.ok_or("Expected a page of RGBA bytes and views inside it")?;
-        self.with_reader(device, |models| {
-            let views = inputs.iter().zip(views);
-            views
-                .map(|(input, view)| models.detect(input.clone(), view))
-                .collect()
-        })
+        if !views
+            .iter()
+            .all(|view| detections::fits(rgba, width, height, view))
+        {
+            return Err("Expected a page of RGBA bytes and views inside it".into());
+        }
+        let (found, provider) = self.with_reader(device, |models| {
+            let numbers = models.numbers;
+            let side = detections::INPUT_SIDE;
+            let input = &|view| {
+                let input = detections::input(rgba, width, height, view);
+                let input = input.ok_or("The view is not inside the page")?;
+                tensor(numbers, vec![1, 3, side, side], input)
+            };
+            // The first view is looked at while the others are still being made.
+            thread::scope(|scope| {
+                let made: Vec<_> = views
+                    .iter()
+                    .map(|view| scope.spawn(move || input(view)))
+                    .collect();
+                let mut found = Vec::with_capacity(views.len());
+                for (view, input) in views.iter().zip(made) {
+                    // No error: that would close the models, as if the card were lost.
+                    if !wanted() {
+                        return Ok(None);
+                    }
+                    let input = input.join().map_err(|_| "Could not prepare the view")??;
+                    found.push(models.detect(&input, view)?);
+                }
+                Ok(Some(found))
+            })
+        })?;
+        Ok((found.ok_or("A newer picture has come")?, provider))
     }
 
     /// The Japanese text in each crop.
@@ -598,11 +777,11 @@ impl Engine {
             let batch = if models.numbers == Numbers::Bytes {
                 1
             } else {
-                BATCH
+                SIZES.rows()
             };
             let mut texts = Vec::with_capacity(pictures.len());
             for part in pictures.chunks(batch) {
-                texts.extend(models.read(self, part)?);
+                texts.extend(models.read(part)?);
             }
             Ok(texts)
         })

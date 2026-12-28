@@ -201,42 +201,46 @@ function isolatedSoundEffect(image: OffscreenCanvas, source: NormalizedBox): Ocr
 
 const NOTHING: OcrEvidenceRead = { text: '', confidence: 0 };
 
+type Region = Pick<DetectedLayoutEntry, 'kind' | 'source'>;
+type Readings = Array<[OcrEvidenceRead, OcrEvidenceRead]>;
+
 /** An effect is read from its isolated ink, and from the whole crop only when that says nothing. */
-export async function recognizeRegions(
-  image: OffscreenCanvas,
-  regions: ReadonlyArray<DetectedLayoutEntry>,
-  progress: ProgressCallback,
-  cpuOnly = false,
-): Promise<string[]> {
-  const found = await readRegions(image, regions, progress, cpuOnly, false);
-  return found.map(([alone, whole]) => JAPANESE.test(alone.text) ? alone.text : whole.text);
-}
+const firstReadings = (found: Readings): string[] => found.map(([alone, whole]) => JAPANESE.test(alone.text) ? alone.text : whole.text);
 
 /** The surer reading of each region: a line of speech on the drawing suffers when only its ink is kept. */
-export async function surestReadings(
-  image: OffscreenCanvas,
-  regions: ReadonlyArray<DetectedLayoutEntry>,
-  progress: ProgressCallback,
-  cpuOnly = false,
-): Promise<OcrEvidenceRead[]> {
-  const found = await readRegions(image, regions, progress, cpuOnly, true);
-  return found.map(([alone, whole]) => JAPANESE.test(alone.text) && alone.confidence > whole.confidence ? alone : whole);
+const surestReadings = (found: Readings): OcrEvidenceRead[] =>
+  found.map(([alone, whole]) => JAPANESE.test(alone.text) && alone.confidence > whole.confidence ? alone : whole);
+
+export async function recognizeRegions(
+  image: OffscreenCanvas, regions: readonly Region[], progress: ProgressCallback, cpuOnly = false,
+): Promise<string[]> {
+  return (await beginReading(image, regions, progress, cpuOnly)).texts();
 }
 
-/** Each region read from its isolated ink, if it is no dialogue, and as a whole; `both` even when the first says something. */
+/**
+ * Has each region read from its isolated ink, if it is no dialogue, and as a whole. The app's engine is at work when
+ * this returns; without it the reading is done when one of the results is asked for.
+ */
+export async function beginReading(
+  image: OffscreenCanvas, regions: readonly Region[], progress: ProgressCallback, cpuOnly = false,
+): Promise<{ texts(): Promise<string[]>; surest(): Promise<OcrEvidenceRead[]> }> {
+  const read = await readRegions(image, regions, progress, cpuOnly);
+  return { texts: async () => firstReadings(await read(false)), surest: async () => surestReadings(await read(true)) };
+}
+
+/** `both` asks for the second reading of an effect even when the first says something. */
 async function readRegions(
   image: OffscreenCanvas,
-  regions: ReadonlyArray<DetectedLayoutEntry>,
+  regions: readonly Region[],
   progress: ProgressCallback,
   cpuOnly: boolean,
-  both: boolean,
-): Promise<Array<[OcrEvidenceRead, OcrEvidenceRead]>> {
-  if (!regions.length) return [];
+): Promise<(both: boolean) => Promise<Readings>> {
+  if (!regions.length) return async () => [];
   await editorCore();
   const crop = new OffscreenCanvas(1, 1);
-  const isolated = ({ source, kind }: DetectedLayoutEntry): OcrPixels | null =>
+  const isolated = ({ source, kind }: Region): OcrPixels | null =>
     kind === 'free_text' ? isolatedSoundEffect(image, source) : null;
-  const plain = ({ source }: DetectedLayoutEntry): OcrPixels | null => {
+  const plain = ({ source }: Region): OcrPixels | null => {
     const { left, top, right, bottom } = pixelBox(source, image.width, image.height);
     const w = right - left;
     const h = bottom - top;
@@ -245,30 +249,36 @@ async function readRegions(
       left, top, sourceWidth: w, sourceHeight: h, width: w, height: h, padX: padding, padY: padding,
     }) : null;
   };
-  if (await engineReads(ocrSaved, progress)) {
-    // All at once: a second round for the effects that say nothing on their own would cost more than their crops.
-    const found = regions.map(region => [isolated(region), plain(region)]);
-    const crops = found.flat().filter(pixels => pixels !== null);
+  const readHere = async (both: boolean): Promise<Readings> => {
+    if (!ocr) {
+      progress('Đang tải MangaOCR dự phòng…');
+      ocr = await loadOCR();
+    }
+    const texts: Readings = [];
+    for (const [index, region] of regions.entries()) {
+      progress(`Đang đọc vùng chữ ${index + 1}/${regions.length}…`);
+      const effect = isolated(region);
+      const alone = effect ? await recognizeCrop(rawImage(effect)) : NOTHING;
+      const whole = both || !JAPANESE.test(alone.text) ? plain(region) : null;
+      texts.push([alone, whole ? await recognizeCrop(rawImage(whole)) : NOTHING]);
+    }
+    return texts;
+  };
+  if (!await engineReads(ocrSaved, progress)) return readHere;
+  // All at once: a second round for the effects that say nothing on their own would cost more than their crops.
+  const found = regions.map(region => [isolated(region), plain(region)]);
+  const crops = found.flat().filter(pixels => pixels !== null);
+  progress(`Đang đọc ${regions.length} vùng chữ…`);
+  const asked = crops.length ? engineReadCrops(crops, cpuOnly) : Promise.resolve([]);
+  asked.catch(() => {});
+  return async both => {
     try {
-      progress(`Đang đọc ${regions.length} vùng chữ…`);
-      const texts = crops.length ? await engineReadCrops(crops, cpuOnly) : [];
+      const texts = await asked;
       let next = 0;
       return found.map(([effect, whole]) => [effect ? texts[next++] : NOTHING, whole ? texts[next++] : NOTHING]);
     } catch (error) {
       stopEngineReads(error);
+      return readHere(both);
     }
-  }
-  if (!ocr) {
-    progress('Đang tải MangaOCR dự phòng…');
-    ocr = await loadOCR();
-  }
-  const texts: Array<[OcrEvidenceRead, OcrEvidenceRead]> = [];
-  for (const [index, region] of regions.entries()) {
-    progress(`Đang đọc vùng chữ ${index + 1}/${regions.length}…`);
-    const effect = isolated(region);
-    const alone = effect ? await recognizeCrop(rawImage(effect)) : NOTHING;
-    const whole = both || !JAPANESE.test(alone.text) ? plain(region) : null;
-    texts.push([alone, whole ? await recognizeCrop(rawImage(whole)) : NOTHING]);
-  }
-  return texts;
+  };
 }

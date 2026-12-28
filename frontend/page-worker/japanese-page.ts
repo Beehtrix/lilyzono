@@ -130,8 +130,9 @@ export function readJapaneseLayout(
   cpuOnly = false,
   detector?: JapaneseWorkerInputMap['layout']['detector'],
   signal?: AbortSignal,
+  picture?: string,
 ): Promise<DetectedLayoutEntry[]> {
-  return recognizeLayout(image, rtl, true, onProgress, reviewStartedAt, sfxMode, sourceLang, cpuOnly, detector, signal);
+  return recognizeLayout(image, rtl, true, onProgress, reviewStartedAt, sfxMode, sourceLang, cpuOnly, detector, signal, picture);
 }
 
 export function detectLayout(
@@ -170,10 +171,12 @@ async function recognizeLayout(
   cpuOnly = false,
   detector?: JapaneseWorkerInputMap['layout']['detector'],
   signal?: AbortSignal,
+  picture?: string,
 ): Promise<DetectedLayoutEntry[]> {
   const layoutOptions = {
     ...(cpuOnly ? { cpuOnly: true } : {}),
     ...(detector ? { detector } : {}),
+    ...(picture ? { picture } : {}),
   };
   const extraLang = sourceLang !== 'ja' ? { sourceLang } : {};
   const fallback = (): Promise<DetectedLayoutEntry[]> =>

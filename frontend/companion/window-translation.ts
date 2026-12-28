@@ -5,7 +5,7 @@ import { hasSourceScript } from '../ocr/source-scripts.js';
 import type { DetectedLayoutEntry, DialogueEntry, ProgressCallback } from '../types/domain.js';
 import { LIGHT_CLEANUP } from '../cleanup/cleanup-version.js';
 import { applyGaiBang } from '../lettering/gai-bang.js';
-import { renderPage } from '../lettering/lettering.js';
+import { pageForPixels, renderPage } from '../lettering/lettering.js';
 import { fastPaper, frameFile } from './live-pixels.js';
 import { liveFrame, type CompanionRequest, type LiveJob, type LiveOptions } from './live-session.js';
 import { composeFrame, freshStrip, joinStrip, type Join, type LiveResult } from './live-strip.js';
@@ -56,13 +56,13 @@ export async function translateWindowFrame(
   live?: LiveOptions,
 ): Promise<ImageData | null> {
   signal.throwIfAborted();
-  if (live) return liveFrame(frame, settings, signal, live, job => processFrame(frame, settings, job.signal, report, job));
+  if (live) return liveFrame(frame, settings, signal, live, job => processFrame(frame, settings, job.signal, report, job, live.picture));
   return (await processFrame(frame, settings, signal, report)).pixels;
 }
 
 async function processFrame(
   frame: ImageData, settings: StudioTranslationSettings, signal: AbortSignal,
-  report: (step: FrameStep, note: string) => void, job?: LiveJob,
+  report: (step: FrameStep, note: string) => void, job?: LiveJob, picture?: string,
 ): Promise<LiveResult> {
   let step: FrameStep = 'reading';
   const progress = (note: string): void => { if (!signal.aborted) report(step, note); };
@@ -73,10 +73,10 @@ async function processFrame(
     // The legacy detector keeps captured windows out of the HighRes page mask cache.
     const layout = await readJapaneseLayout(
       image, progress, settings.readingOrder !== 'ltr', undefined, sfxMode, sourceLang, cleanupStrategy === 'medium',
-      LIGHT_CLEANUP.detector, signal,
+      LIGHT_CLEANUP.detector, signal, top === undefined ? picture : undefined,
     );
     signal.throwIfAborted();
-    return { image, source: layout.filter(entry => hasSourceScript(entry.ja, sourceLang)) };
+    return { image, top, height, source: layout.filter(entry => hasSourceScript(entry.ja, sourceLang)) };
   };
   const strip = job && await freshStrip(job.session.previous, frame);
   signal.throwIfAborted();
@@ -85,7 +85,7 @@ async function processFrame(
   const crop = strip && await read(strip.top, strip.height).catch(() => undefined);
   signal.throwIfAborted();
   const join: Join | undefined = strip && crop && joinStrip(strip, frame.height, crop.source);
-  const { image, source } = join && crop ? { image: crop.image, source: join.source } : await read();
+  const { image, top = 0, height = frame.height, source } = join && crop ? { ...crop, source: join.source } : await read();
   signal.throwIfAborted();
   if (job) {
     job.stats.readMs = performance.now() - job.start;
@@ -100,6 +100,18 @@ async function processFrame(
   step = 'translating';
   progress('');
   signal.throwIfAborted();
+  // Fonts, paper and the shapes of the balloons do not depend on the words: they are made while the translator is at work.
+  const prepare = async (lines: DialogueEntry[]) => {
+    const entries = await applyGaiBang(image, lines);
+    signal.throwIfAborted();
+    const page = await pageForPixels(image, entries);
+    signal.throwIfAborted();
+    if (job?.mode !== 'fast') return { entries, page };
+    const rows = frame.data.subarray(top * frame.width * 4, (top + height) * frame.width * 4) as Uint8ClampedArray<ArrayBuffer>;
+    return { entries, page, paper: await fastPaper(new ImageData(rows, frame.width, height), entries) };
+  };
+  const ahead = job && prepare(source.map(entry => ({ ...entry, translation: '' })));
+  ahead?.catch(() => {});
   const request = (entries: DetectedLayoutEntry[], companion?: CompanionRequest) =>
     translateText(entries, settings, signal, progress, companion);
   const translated = job ? await job.translate(source, request) : await request(source);
@@ -111,20 +123,21 @@ async function processFrame(
 
   if (job) job.stats.translateMs = performance.now() - job.start - job.stats.readMs;
   // Clean only regions we can replace. Without automatic discovery the cleanup and lettering indices match.
-  const entries = await applyGaiBang(image, visible);
+  const { entries: styled, page, paper } = await (ahead && visible.length === source.length ? ahead : prepare(visible));
+  const entries = styled.map((entry, index) => ({ ...entry, translation: visible[index].translation }));
   signal.throwIfAborted();
   const regions = entries.map(({ source, kind, balloon, outlinedEffect, corroboratedSmall }) => ({
     source, kind, balloon, outlinedEffect, corroboratedSmall,
   }));
-  const clean = job?.mode === 'fast'
-    ? { overlay: await fastPaper(image, entries), skipped: [] }
+  const clean = paper
+    ? { overlay: paper, skipped: [] }
     : await cleanJapanesePage(
       image, regions, progress, keepScreentone, undefined, cleanupStrategy, false, false, undefined, signal,
     );
   signal.throwIfAborted();
   const { preview } = await renderPage({
     image, entries, language: target, uniform: keepScreentone, clean: clean.overlay,
-    cleanupSkipped: clean.skipped.map(index => index + 1),
+    cleanupSkipped: clean.skipped.map(index => index + 1), page,
   });
   try {
     signal.throwIfAborted();

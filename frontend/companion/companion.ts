@@ -1,6 +1,7 @@
 import { reviewScan, ScanImportBlocked } from './scan-import.js';
 import { getUiLanguage, localize, t } from '../i18n.js';
-import { failFrame, finishFrame, framePicture, nextStep, openToRead, reportStep, showCompanion, scanPage, releaseScan, type FollowStep } from './window-follow.js';
+import { failFrame, finishFrame, framePicture, nextStep, openToRead, pictureName, reportStep, showCompanion, scanPage, releaseScan, type FollowStep } from './window-follow.js';
+import { changesOf } from './live-pixels.js';
 import { translateWindowFrame, windowTranslator, resetLiveSession, type FrameStep } from './window-translation.js';
 
 /** Carries the latest progress to the companion, one request at a time. */
@@ -34,17 +35,18 @@ async function translate(session: number, job: number, signal: AbortSignal, { mo
   let stats = '';
   // Refused once the area has moved on, which the next step reports.
   const frame = await framePicture(session, job).catch(() => undefined);
-  let output: ImageData | null | undefined;
+  let changes: Uint8Array<ArrayBuffer> | undefined;
   try {
     if (frame && !signal.aborted) {
-      output = await translateWindowFrame(frame, translatorFor(language), signal, reporter(session, job), {
-        session, mode: mode === 'quality' ? mode : 'fast',
+      const output = await translateWindowFrame(frame, translatorFor(language), signal, reporter(session, job), {
+        session, mode: mode === 'quality' ? mode : 'fast', picture: pictureName(session, job),
         onStats({ readMs, translateMs, renderMs, input, output: tokensOut, reused }) {
           stats = t('window.stats', 'Đọc, dịch, vẽ (ms): ') + [readMs, translateMs, renderMs].map(Math.round).join(' / ')
             + t('window.reused', ' · Dùng lại: ') + reused
             + t('window.tokens', ' · Token vào/ra: ') + `${input ?? '–'} / ${tokensOut ?? '–'}`;
         },
       });
+      if (output) changes = await changesOf(frame, output);
     }
   } catch (error) {
     // Following goes on: the next page may work.
@@ -54,7 +56,7 @@ async function translate(session: number, job: number, signal: AbortSignal, { mo
     if (!signal.aborted) return void await failFrame(session, job, reason).catch(() => {});
   }
   // A cancelled job ends too, or the app would send no other frame.
-  await finishFrame(session, job, signal.aborted ? undefined : output ?? undefined, stats || undefined).catch(() => {});
+  await finishFrame(session, job, signal.aborted ? undefined : changes, stats || undefined).catch(() => {});
 }
 
 function retryImport(reason: string): Promise<boolean> {

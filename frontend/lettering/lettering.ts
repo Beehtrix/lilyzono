@@ -261,6 +261,30 @@ function printedSize(core: EditorCoreExports, page: CanvasRenderingContext2D, en
     around.right - box.right, around.bottom - box.bottom) || null;
 }
 
+async function drawnPage(image: Blob, settings?: CanvasRenderingContext2DSettings): Promise<HTMLCanvasElement> {
+  const raw = await createImageBitmap(image);
+  const page = canvas(raw.width, raw.height);
+  const context = require2d(page, settings);
+  try {
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, page.width, page.height);
+    context.drawImage(raw, 0, 0);
+  } finally {
+    raw.close();
+  }
+  return page;
+}
+
+/**
+ * What `renderPage` can do before the words are known, for a caller that wants its pixels and shows no canvas:
+ * nothing goes to the graphics card and back.
+ */
+export async function pageForPixels(image: Blob, entries: ReadonlyArray<DialogueEntry>): Promise<HTMLCanvasElement> {
+  const page = await drawnPage(image, { willReadFrequently: true });
+  letteringContours(await editorCore(), require2d(page), image, entries);
+  return page;
+}
+
 export async function renderPage(
   {
     image,
@@ -275,6 +299,7 @@ export async function renderPage(
     cleanupStrategy,
     scene,
     lift,
+    page,
   }: {
     image: Blob;
     clean?: Blob | null;
@@ -289,6 +314,8 @@ export async function renderPage(
     scene?: ImageScene;
     /** Draw this entry's text on a canvas of its own, so it can be moved over the rest of the page. */
     lift?: number;
+    /** The image as `pageForPixels` drew it, to be drawn over. */
+    page?: HTMLCanvasElement;
   },
   font?: string,
   layered = false,
@@ -306,16 +333,8 @@ export async function renderPage(
     (family === DEFAULT_FONT && !entry.style?.font?.trim() && !entry.style?.vertical));
   const presets = needsProfile ? await preparePresetFonts() : [];
   const core = await editorCore();
-  const raw = await createImageBitmap(image);
-  const preview = canvas(raw.width, raw.height);
+  const preview = page ?? await drawnPage(image);
   const context = require2d(preview);
-  try {
-    context.fillStyle = '#fff';
-    context.fillRect(0, 0, preview.width, preview.height);
-    context.drawImage(raw, 0, 0);
-  } finally {
-    raw.close();
-  }
 
   const printed = entries.map(entry => printedSize(core, context, entry));
   // Classify original entries before applying render-only dialogue and role defaults.

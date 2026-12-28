@@ -7,6 +7,7 @@ license = "Apache-2.0"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-regex = "1"
+# A few short patterns on lines of a script: without its faster engines Studio loads 0.5 MB less.
+regex = { version = "1", default-features = false, features = ["std", "unicode-case", "unicode-perl"] }
 roxmltree = "0.21"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

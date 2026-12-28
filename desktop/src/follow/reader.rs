@@ -349,12 +349,12 @@ mod tests {
         assert_eq!(step["language"], "ko");
         let state = follower.lock();
         let (_, frame) = state.frame.as_ref().unwrap();
-        let (w, h) = frame.dimensions();
+        let (w, h) = (frame.width, frame.height);
         println!("followed after {:?}: {w}x{h}", started.elapsed());
         // The page and nothing of the tabs above it. A browser may dim it
         // behind its own first questions.
         for (x, y) in [(w / 2, 4), (8, h / 2), (w - 24, h - 8)] {
-            let [red, green, blue, _] = frame.get_pixel(x, y).0;
+            let [red, green, blue, _] = frame.rgba.as_chunks::<4>().0[y * w + x];
             assert!(red > 60 && green < 20 && blue < 20, "{x},{y}");
         }
         drop(state);
