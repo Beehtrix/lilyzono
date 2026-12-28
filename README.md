@@ -16,7 +16,7 @@
 
 ![A Japanese page and the same page as Studio cleans and letters it](docs/images/ultra-demo-en.webp)
 
-<p align="center"><sub>The result of <b>Ultra</b>, the default in Studio: about 4 seconds a page on a laptop with an RTX 4060, without the time of the translator.<br>Left is the original. No box was moved and nothing was retouched; the English lines were prepared, and the waiting is left out.</sub></p>
+<p align="center"><sub>Studio with <b>Ultra</b>, the default, and sound effects removed: about 4 seconds a page on a laptop with an RTX 4060, without the time of the translator.<br>Left is the original. The English lines were typed in, the two captions on the drawing were given wider boxes by hand, and the waiting is left out.</sub></p>
 
 <p align="center"><a href="#companion">Companion</a> · <a href="#lilydive">LilyDive</a> · <a href="#studio">Studio</a> · <a href="#translators">Translators</a> · <a href="#install">Install</a> · <a href="#what-leaves-your-computer">What leaves your computer</a> · <a href="#build-from-source">Build from source</a></p>
 

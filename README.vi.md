@@ -16,7 +16,7 @@
 
 ![Trang tiếng Nhật và chính trang đó sau khi Studio xóa chữ rồi dàn chữ tiếng Việt](docs/images/ultra-demo-vi.webp)
 
-<p align="center"><sub>Kết quả của <b>Xử lý Ultra</b>, chế độ mặc định trong Studio: khoảng 4 giây mỗi trang trên laptop RTX 4060, chưa tính thời gian dịch.<br>Bên trái là bản gốc. Không dời khung, không sửa tay; lời Việt được chuẩn bị sẵn và đã cắt thời gian chờ.</sub></p>
+<p align="center"><sub>Studio với <b>Xử lý Ultra</b>, chế độ mặc định, và chọn <b>Xóa SFX</b>: khoảng 4 giây mỗi trang trên laptop RTX 4060, chưa tính thời gian dịch.<br>Bên trái là bản gốc. Lời Việt được chuẩn bị sẵn. Hai câu trên hình vẽ được chỉnh khung, font và cỡ chữ bằng tay, đã cắt thời gian chờ.</sub></p>
 
 <p align="center"><a href="#đồng-hành">Đồng hành</a> · <a href="#lilydive">LilyDive</a> · <a href="#studio">Studio</a> · <a href="#bộ-dịch">Bộ dịch</a> · <a href="#cài-app">Cài app</a> · <a href="#dữ-liệu-nào-rời-khỏi-máy">Dữ liệu nào rời khỏi máy</a> · <a href="#dựng-từ-mã-nguồn">Dựng từ mã nguồn</a></p>
 
