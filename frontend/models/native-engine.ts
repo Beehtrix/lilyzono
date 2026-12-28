@@ -9,7 +9,7 @@
  */
 import type { UiLanguage } from '../i18n.js';
 import { downloadMessage, PREPARING_MODEL } from './model-fetch.js';
-import type { ProgressCallback } from '../types/domain.js';
+import type { OcrEvidenceRead, ProgressCallback } from '../types/domain.js';
 
 export const ENGINE_ORIGIN = 'https://lilyzono-engine.localhost';
 
@@ -221,15 +221,15 @@ export async function engineReadViews(
   return views.map((_, index) => values.subarray(index * size, (index + 1) * size));
 }
 
-/** The Japanese text in each RGBA crop. */
+/** The Japanese text in each RGBA crop, and how sure the model is of it. */
 export async function engineReadCrops(
   crops: ReadonlyArray<{ data: Uint8ClampedArray<ArrayBuffer>; width: number; height: number }>, cpu: boolean,
-): Promise<string[]> {
+): Promise<OcrEvidenceRead[]> {
   const sizes = crops.map(({ width, height }) => `${width},${height}`).join(';');
   const response = await post(`/read/crops?sizes=${sizes}&device=${cpu ? 'cpu' : 'gpu'}`, new Blob(crops.map(crop => crop.data)));
-  const read = await response.json() as Array<{ text: string }>;
+  const read = await response.json() as OcrEvidenceRead[];
   if (read.length !== crops.length) throw new Error('Engine texts do not match the crops');
-  return read.map(({ text }) => text);
+  return read;
 }
 
 /** True when the engine can return a page's finished HighRes layout. */

@@ -6,7 +6,8 @@ import { reportModelDownloads } from '../models/model-fetch.js';
 import { recognizeCjkRegions } from '../ocr/cjk-ocr.js';
 import { comicLayout } from '../detection/comic-layout.js';
 import { expectLayout, koharuLayout } from '../detection/koharu-layout.js';
-import { JAPANESE, recognizeRegions } from '../ocr/manga-ocr.js';
+import { JAPANESE, recognizeRegions, surestReadings } from '../ocr/manga-ocr.js';
+import { spokenOutsideBalloon } from '../ocr/japanese-evidence.js';
 import { pageCanvas } from '../ocr/ocr-image.js';
 import { hasSourceScript } from '../ocr/source-scripts.js';
 import { visionThreads } from '../models/vision-runtime.js';
@@ -42,8 +43,10 @@ async function readPage(
   cpuOnly = false,
 ): Promise<DetectedLayoutEntry[]> {
   const legacy = detector === 'legacy' ? await pageCanvas(blob) : undefined;
+  // This detector gives lines without a balloon the label of sound effects.
+  const speech = legacy && recognize && sfxMode === 'keep' && sourceLang === 'ja';
   const layout = legacy
-    ? await comicLayout(legacy, rtl, progress, reviewStartedAt, sfxMode, cpuOnly)
+    ? await comicLayout(legacy, rtl, progress, reviewStartedAt, speech ? 'speech' : sfxMode, cpuOnly)
     : (await koharuLayout(blob, rtl, progress, cpuOnly)).filter(entry => sfxMode !== 'keep' || entry.label !== 1);
   if (!recognize) return layout;
   const image = legacy ?? await pageCanvas(blob);
@@ -53,6 +56,14 @@ async function readPage(
       ...entry,
       ja: hasSourceScript(texts[i], sourceLang) ? texts[i] : '',
     }));
+  }
+  if (speech) {
+    const reads = await surestReadings(image, layout, progress, cpuOnly);
+    return layout.flatMap((entry, i) => {
+      if (entry.kind !== 'dialogue' && !spokenOutsideBalloon(reads[i])) return [];
+      const { text } = reads[i];
+      return [{ ...entry, kind: 'dialogue' as const, ja: JAPANESE.test(text) ? text : '' }];
+    });
   }
   const texts = await recognizeRegions(image, layout, progress, cpuOnly);
   return layout.map((entry, i) => ({

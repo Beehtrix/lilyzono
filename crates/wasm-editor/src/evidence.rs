@@ -72,6 +72,11 @@ pub extern "C" fn prepare_evidence_reads(count: usize) -> *mut f64 {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn spoken_outside_balloon() -> bool {
+    with_reads(|reads| reads.first().is_some_and(evidence::spoken_outside_balloon))
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn corroborated_japanese_phrase() -> bool {
     with_reads(evidence::corroborated_japanese_phrase)
 }

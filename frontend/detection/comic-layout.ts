@@ -105,12 +105,15 @@ async function detect(
   }
 }
 
+/** `keep` leaves out all text outside balloons, `speech` lets the caller tell it from sound effects by reading it. */
+export type EffectSearch = 'keep' | 'remove' | 'speech';
+
 async function findRegions(
   image: OffscreenCanvas,
   rtl: boolean,
   progress: ProgressCallback,
   reviewStartedAt?: number,
-  sfxMode: 'keep' | 'remove' = 'remove',
+  sfxMode: EffectSearch = 'remove',
   cpuOnly = false,
 ): Promise<{ regions: DetectionBoxTuple[]; balloons: DetectionBoxTuple[] }> {
   progress('Đang tìm vùng chữ…');
@@ -119,7 +122,7 @@ async function findRegions(
   // The page, the halves of a spread, and closer views for small sound effects.
   const spread = spreadSlices(width, height);
   const slices = spread.length > 1 ? spread : [];
-  const views = sfxMode === 'keep' ? [] : effectViews(width, height);
+  const views = sfxMode === 'remove' ? effectViews(width, height) : [];
   const [primary, ...parts] = await detectViews(image, [{ left: 0, top: 0, width, height }, ...slices, ...views], progress, cpuOnly);
   const whole = (view: DetectorView, index: number): DetectionBoxTuple[] => wholeDetections(parts[index], view, width, height);
   primary.push(...slices.flatMap(whole));
@@ -127,7 +130,7 @@ async function findRegions(
 
   const reviewing = Number.isFinite(reviewStartedAt);
   const all = [...primary, ...supplementalEffects(primary, crops, reviewing)];
-  if (sfxMode !== 'keep') {
+  if (sfxMode === 'remove') {
     const imageContext = requireOffscreen2d(image);
     for (let faint = nextFaintEffect(primary, all, 0, width, height); faint;
       faint = nextFaintEffect(primary, all, faint.index + 1, width, height)) {
@@ -137,7 +140,7 @@ async function findRegions(
       }
     }
   }
-  if (sfxMode !== 'keep' && reviewing) {
+  if (sfxMode === 'remove' && reviewing) {
     const pending = uncertainEffects([primary, ...crops], all);
     if (pending.length) progress('Đang phóng vùng nghi có SFX để kiểm tra lại…');
     const enlarged = await detectViews(image, pending.map(proposal => zoomView(proposal, width, height)), progress, cpuOnly);
@@ -170,7 +173,7 @@ export async function comicLayout(
   rtl: boolean,
   progress: ProgressCallback,
   reviewStartedAt?: number,
-  sfxMode: 'keep' | 'remove' = 'remove',
+  sfxMode: EffectSearch = 'remove',
   cpuOnly = false,
 ): Promise<DetectedLayoutEntry[]> {
   const { regions, balloons } = await findRegions(image, rtl, progress, reviewStartedAt, sfxMode, cpuOnly);

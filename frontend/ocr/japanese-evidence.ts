@@ -67,6 +67,11 @@ export function confirmedWhiteReading(
   return Boolean(core.confirmed_white_reading(japanesePage, matched, sfx));
 }
 
+/** Whether text outside a balloon is a line someone says or thinks rather than a sound effect. */
+export function spokenOutsideBalloon(read: OcrEvidenceRead): boolean {
+  return Boolean(loadReads(requireEditorCore(), [read]).spoken_outside_balloon());
+}
+
 /** Whether every reading is confidently Latin text. */
 export function latinReadings(reads: ReadonlyArray<OcrEvidenceRead>): boolean {
   return Boolean(loadReads(requireEditorCore(), reads).latin_readings());

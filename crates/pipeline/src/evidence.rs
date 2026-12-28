@@ -470,6 +470,32 @@ pub fn latin_readings(reads: &[Read<'_>]) -> bool {
     })
 }
 
+/// Whether text outside a balloon is a line someone says or thinks. The light
+/// detector gives it the same label as sound effects. Speech mixes kanji with
+/// hiragana, or runs on in hiragana without repeating itself; sound effects are
+/// katakana, or a syllable or two again and again. The reader makes sentences
+/// out of effects it cannot read, but is not sure of them: on 51 pages those
+/// had at most 0.28, long lines read with a mistake or two 0.61 and more.
+pub fn spoken_outside_balloon(read: &Read<'_>) -> bool {
+    let kana: HashSet<char> = read
+        .text
+        .chars()
+        .filter(|ch| is_hiragana_range(*ch))
+        .collect();
+    let kanji = read.text.chars().filter(|ch| is_han_only_char(*ch)).count();
+    let last = read.text.chars().rfind(|ch| is_japanese_letter(*ch));
+    // A short line has to be read surely, and not end as "どさっ" or "ばたん" do.
+    let short = kanji >= 3 || (kana.len() == 3 && !matches!(last, Some('っ' | 'ん' | 'り')));
+    let needed = match kana.len() {
+        5.. => 0.6,
+        4 => 0.75,
+        1.. if kanji > 0 => 0.75,
+        _ if short => 0.9,
+        _ => return false,
+    };
+    read.confidence >= needed
+}
+
 fn sokuon_sfx(text: &str) -> bool {
     let Some(prefix) = text.strip_suffix('ッ') else {
         return false;
@@ -718,6 +744,39 @@ mod tests {
 
     const fn r(text: &str, confidence: f64) -> Read<'_> {
         Read::new(text, confidence)
+    }
+
+    #[test]
+    fn speech_outside_balloons_is_told_from_sound_effects() {
+        for text in [
+            "ママは知ってる",
+            "腕が",
+            "ついさっきまで",
+            "これが...",
+            "盗虚貘...?",
+        ] {
+            assert!(spoken_outside_balloon(&r(text, 0.95)), "{text}");
+        }
+        for text in [
+            "",
+            "ジリッ...",
+            "フラワーファッ!!",
+            "どきどき",
+            "ざわざわ",
+            "どさっ",
+            "ばたん",
+            "岩",
+        ] {
+            assert!(!spoken_outside_balloon(&r(text, 0.99)), "{text}");
+        }
+        let mistaken = "今日は見ておらんよと言うか!!!!だと...?";
+        assert!(spoken_outside_balloon(&r(mistaken, 0.67)));
+        // A sentence made out of an effect.
+        assert!(!spoken_outside_balloon(&r(
+            "このように、このように、",
+            0.24
+        )));
+        assert!(!spoken_outside_balloon(&r("これが...", 0.8)));
     }
 
     #[test]

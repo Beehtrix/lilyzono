@@ -193,7 +193,7 @@ test('the app reads text when its reader is ready, and the browser when it canno
   rows=rows.slice(1);
   await assert.rejects(api.engineReadViews(new Uint8ClampedArray(32),4,2,views,false),/wrong size/);
   const crop={data:new Uint8ClampedArray(12),width:3,height:1};
-  assert.deepEqual([...await api.engineReadCrops([crop,crop],true)],['あ','い']);
+  assert.deepEqual(Array.from(await api.engineReadCrops([crop,crop],true),(read:any)=>read.text+read.confidence),['あ0.9','い0.8']);
   await assert.rejects(api.engineReadCrops([crop],true),/do not match/);
   api.stopEngineReads('lost');
   assert.equal(await api.engineReads(async()=>true),false);

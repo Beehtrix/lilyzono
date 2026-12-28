@@ -691,6 +691,7 @@ export interface EditorCoreExports
   comic_regions(): number;
   prepare_evidence_text(len: number): WasmPtr;
   prepare_evidence_reads(count: number): WasmPtr;
+  spoken_outside_balloon(): WasmBool;
   corroborated_japanese_phrase(): WasmBool;
   corroborated_japanese_block(score: number): WasmBool;
   confirmed_scene_japanese(

@@ -72,12 +72,7 @@ async function loadOCR(): Promise<OcrPipeline> {
   return { processor, tokenizer, encoder: sessions.model, decoder: sessions.decoder_model_merged };
 }
 
-async function recognizeCrop(image: RawImage, withConfidence: true): Promise<OcrEvidenceRead>;
-async function recognizeCrop(image: RawImage, withConfidence?: false): Promise<string>;
-async function recognizeCrop(
-  image: RawImage,
-  withConfidence = false,
-): Promise<string | OcrEvidenceRead> {
+async function recognizeCrop(image: RawImage): Promise<OcrEvidenceRead> {
   const activeOcr = ocr!;
   const { pixel_values: pixels } = (await activeOcr.processor(image.grayscale().rgb())) as {
     pixel_values: Tensor & { ort_tensor?: unknown };
@@ -100,11 +95,9 @@ async function recognizeCrop(
     wasmF32(core, ptr, vocabSize).set(last);
     const best = core.ocr_best_token();
     if (best === 3) break;
-    if (withConfidence) {
-      let total = 0;
-      for (const value of last) total += Math.exp(value - last[best]);
-      logConfidence -= Math.log(total);
-    }
+    let total = 0;
+    for (const value of last) total += Math.exp(value - last[best]);
+    logConfidence -= Math.log(total);
     tokens.push(BigInt(best));
     wasmF32(core, core.ocr_token_input(tokens.length), tokens.length).set(tokens.map(Number));
     const kept = core.ocr_before_loop();
@@ -115,7 +108,6 @@ async function recognizeCrop(
   }
   const read = tokens.slice(0, tokens.length - looped).map(Number);
   const text = cleanOcrText(activeOcr.tokenizer.decode(read, { skip_special_tokens: true }));
-  if (!withConfidence) return text;
   return { text, confidence: tokens.length > 1 ? Math.exp(logConfidence / (tokens.length - 1)) : 0 };
 }
 
@@ -170,7 +162,7 @@ export async function readCleanupRegion(
     progress('Đang tải MangaOCR để xác nhận chữ Nhật…');
     ocr = await loadOCR();
   }
-  return recognizeCrop(crop, true);
+  return recognizeCrop(crop);
 }
 
 // OCR a text detector's pixels on paper instead of reading the surrounding art.
@@ -197,7 +189,7 @@ export async function readMaskedCleanupRegion(
     progress('Đang tải MangaOCR để xác nhận chữ Nhật…');
     ocr = await loadOCR();
   }
-  return recognizeCrop(rawImage(crop), true);
+  return recognizeCrop(rawImage(crop));
 }
 
 function isolatedSoundEffect(image: OffscreenCanvas, source: NormalizedBox): OcrPixels | null {
@@ -207,12 +199,38 @@ function isolatedSoundEffect(image: OffscreenCanvas, source: NormalizedBox): Ocr
   return effectOnSquare(pixels, bounds);
 }
 
+const NOTHING: OcrEvidenceRead = { text: '', confidence: 0 };
+
+/** An effect is read from its isolated ink, and from the whole crop only when that says nothing. */
 export async function recognizeRegions(
   image: OffscreenCanvas,
   regions: ReadonlyArray<DetectedLayoutEntry>,
   progress: ProgressCallback,
   cpuOnly = false,
 ): Promise<string[]> {
+  const found = await readRegions(image, regions, progress, cpuOnly, false);
+  return found.map(([alone, whole]) => JAPANESE.test(alone.text) ? alone.text : whole.text);
+}
+
+/** The surer reading of each region: a line of speech on the drawing suffers when only its ink is kept. */
+export async function surestReadings(
+  image: OffscreenCanvas,
+  regions: ReadonlyArray<DetectedLayoutEntry>,
+  progress: ProgressCallback,
+  cpuOnly = false,
+): Promise<OcrEvidenceRead[]> {
+  const found = await readRegions(image, regions, progress, cpuOnly, true);
+  return found.map(([alone, whole]) => JAPANESE.test(alone.text) && alone.confidence > whole.confidence ? alone : whole);
+}
+
+/** Each region read from its isolated ink, if it is no dialogue, and as a whole; `both` even when the first says something. */
+async function readRegions(
+  image: OffscreenCanvas,
+  regions: ReadonlyArray<DetectedLayoutEntry>,
+  progress: ProgressCallback,
+  cpuOnly: boolean,
+  both: boolean,
+): Promise<Array<[OcrEvidenceRead, OcrEvidenceRead]>> {
   if (!regions.length) return [];
   await editorCore();
   const crop = new OffscreenCanvas(1, 1);
@@ -235,11 +253,7 @@ export async function recognizeRegions(
       progress(`Đang đọc ${regions.length} vùng chữ…`);
       const texts = crops.length ? await engineReadCrops(crops, cpuOnly) : [];
       let next = 0;
-      return found.map(([effect, whole]) => {
-        const alone = effect ? texts[next++] : '';
-        const text = whole ? texts[next++] : '';
-        return JAPANESE.test(alone) ? alone : text;
-      });
+      return found.map(([effect, whole]) => [effect ? texts[next++] : NOTHING, whole ? texts[next++] : NOTHING]);
     } catch (error) {
       stopEngineReads(error);
     }
@@ -248,16 +262,13 @@ export async function recognizeRegions(
     progress('Đang tải MangaOCR dự phòng…');
     ocr = await loadOCR();
   }
-  const texts: string[] = [];
+  const texts: Array<[OcrEvidenceRead, OcrEvidenceRead]> = [];
   for (const [index, region] of regions.entries()) {
     progress(`Đang đọc vùng chữ ${index + 1}/${regions.length}…`);
     const effect = isolated(region);
-    let text = effect ? await recognizeCrop(rawImage(effect)) : '';
-    if (!JAPANESE.test(text)) {
-      const whole = plain(region);
-      text = whole ? await recognizeCrop(rawImage(whole)) : '';
-    }
-    texts.push(text);
+    const alone = effect ? await recognizeCrop(rawImage(effect)) : NOTHING;
+    const whole = both || !JAPANESE.test(alone.text) ? plain(region) : null;
+    texts.push([alone, whole ? await recognizeCrop(rawImage(whole)) : NOTHING]);
   }
   return texts;
 }
