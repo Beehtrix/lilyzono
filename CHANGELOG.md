@@ -1,6 +1,6 @@
 # Release history
 
-## Unreleased
+## [v0.14.0](https://github.com/lilyzono-world/lilyzono/tree/v0.14.0) — A page in about a second in Studio too
 
 - **Choose the speed** at the top of the **Config** tab. **Ultra** is the default and works as before. **Fast** finds text and covers it as the Companion does, and boxes, text and lettering stay editable. On 51 pages of 800 × 1149, with an i7-13650HX and an RTX 4060 Laptop and without the time for translating, Fast took 0.5 seconds a page and Ultra 3.7 when they were translated in a row; one page alone took about 1 and 4.5 seconds. On the processor alone it was 1.0 and 20 seconds, on 10 and 4 pages. Fast leaves a blur where text stood on the drawing. **Cleanup strategy** can only be chosen with Ultra.
 - The **Companion** button in the top bar has a colour of its own and shows the character that comes up when you press it.
