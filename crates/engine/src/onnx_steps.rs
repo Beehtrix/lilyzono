@@ -157,7 +157,8 @@ impl Graph {
     }
 }
 
-/// The encoder and the decoder in `numbers`.
+/// The encoder and the decoder in `numbers`. The decoder never works in bytes: there the scale of
+/// a product comes from all rows, so that readings would change each other's text.
 pub fn split(
     encoder: &[u8],
     decoder: &[u8],
@@ -165,13 +166,17 @@ pub fn split(
     sizes: Sizes,
 ) -> Result<[Vec<u8>; 2], String> {
     let (mut seeing, mut reading) = (Graph::of(encoder)?, Graph::of(decoder)?);
-    seeing.unquantized()?;
-    reading.unquantized()?;
+    let floats = match numbers {
+        Numbers::Bytes => Numbers::Floats,
+        _ => numbers,
+    };
+    seeing.work_in(numbers)?;
+    reading.work_in(floats)?;
     look_once(&mut seeing, &mut reading, sizes)?;
     remember(&mut reading, sizes)?;
     Ok([
         seeing.finish(encoder, numbers)?,
-        reading.finish(decoder, numbers)?,
+        reading.finish(decoder, floats)?,
     ])
 }
 

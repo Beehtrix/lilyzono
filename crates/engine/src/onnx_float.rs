@@ -31,19 +31,6 @@ pub enum Numbers {
     HalfFloats,
 }
 
-#[derive(Default)]
-pub struct Changes<'a> {
-    /// Ends the graph at these values instead, given with their dimensions. What only the old
-    /// outputs needed is left out.
-    pub outputs: Option<&'a [(&'a str, &'a [u64])]>,
-    /// Computes what follows this value for one place along its second axis only, named by the
-    /// new input `position`.
-    pub only_at: Option<&'a str>,
-}
-
-/// The input [`Changes::only_at`] adds.
-pub const POSITION: &str = "position";
-
 #[derive(Clone)]
 pub(crate) struct Tensor {
     pub dims: Vec<u64>,
@@ -420,7 +407,44 @@ impl Graph {
             .collect()
     }
 
-    pub fn unquantized(&mut self) -> Result<(), String> {
+    pub fn work_in(&mut self, numbers: Numbers) -> Result<(), String> {
+        if numbers != Numbers::Bytes {
+            return self.unquantized();
+        }
+        if multiplies_signed_bytes() {
+            self.signed();
+        }
+        Ok(())
+    }
+
+    /// Matrices from -128 to 127 in place of 0 to 255, with their zero points moved along: the
+    /// same products. Convolutions stay, for which ONNX Runtime then takes a path 5 times slower.
+    fn signed(&mut self) {
+        for op in &mut self.ops {
+            // The numbers, the matrix, and the zero points of both.
+            let (true, [_, matrix, _, zero]) = (op.kind == "MatMulInteger", &mut op.inputs[..])
+            else {
+                continue;
+            };
+            let bytes = |name: &str| self.weights.get(name).is_some_and(|w| w.kind == UINT8);
+            if !bytes(matrix) || !bytes(zero) {
+                continue;
+            }
+            for name in [matrix, zero] {
+                let new = format!("{name}_signed");
+                if !self.weights.contains_key(&new) {
+                    let mut moved = self.weights[name].clone();
+                    moved.name.clone_from(&new);
+                    moved.kind = INT8;
+                    moved.data.iter_mut().for_each(|byte| *byte ^= 0x80);
+                    self.weights.insert(new.clone(), moved);
+                }
+                *name = new;
+            }
+        }
+    }
+
+    fn unquantized(&mut self) -> Result<(), String> {
         let producers = self.producers();
         let mut users: HashMap<&str, Vec<usize>> = HashMap::new();
         for (index, op) in self.ops.iter().enumerate() {
@@ -583,17 +607,6 @@ impl Graph {
         Ok(())
     }
 
-    fn only_at(&mut self, value: &str) -> Result<(), String> {
-        let at = self.at(value)?;
-        let one = format!("{value}_at");
-        self.replace(value, &one);
-        let mut gather = Op::new("Gather", vec![value.into(), POSITION.into()], &one);
-        gather.attributes.push(Attribute::int("axis", 1));
-        self.ops.insert(at + 1, gather);
-        self.inputs.push(value_info(POSITION, INT64, &[1]));
-        Ok(())
-    }
-
     /// Leaves out what the outputs do not need.
     fn prune(&mut self) -> Result<(), String> {
         let producers = self.producers();
@@ -643,32 +656,30 @@ impl Graph {
     }
 }
 
-/// The model with these changes, working in `numbers`.
-pub fn rewrite(model: &[u8], changes: &Changes, numbers: Numbers) -> Result<Vec<u8>, String> {
+/// Whether the processor has the instruction for products of unsigned and signed bytes. Without it
+/// ONNX Runtime adds them up in 16 bits, which is too few for matrices that use all of theirs.
+fn multiplies_signed_bytes() -> bool {
+    #[cfg(target_arch = "x86_64")]
+    return is_x86_feature_detected!("avxvnni") || is_x86_feature_detected!("avx512vnni");
+    #[cfg(not(target_arch = "x86_64"))]
+    false
+}
+
+/// The model in `numbers`. With `outputs` it ends at these values instead, given with their
+/// dimensions, and what only the old outputs needed is left out.
+pub fn rewrite(
+    model: &[u8],
+    outputs: Option<&[(&str, &[u64])]>,
+    numbers: Numbers,
+) -> Result<Vec<u8>, String> {
     let mut graph = Graph::of(model)?;
-    if let Some(outputs) = changes.outputs {
+    if let Some(outputs) = outputs {
         graph.outputs = outputs
             .iter()
             .map(|(name, dims)| value_info(name, FLOAT, dims))
             .collect();
     }
-    if let Some(value) = changes.only_at {
-        graph.only_at(value)?;
-        // The old one says that every place is there.
-        for output in &mut graph.outputs {
-            let mut open = Vec::new();
-            put_bytes(&mut open, 1, value_name(output)?.as_bytes());
-            let mut of = Vec::new();
-            let mut tensor = Vec::new();
-            put_int(&mut tensor, 1, FLOAT);
-            put_bytes(&mut of, 1, &tensor);
-            put_bytes(&mut open, 2, &of);
-            *output = open;
-        }
-    }
-    if numbers != Numbers::Bytes {
-        graph.unquantized()?;
-    }
+    graph.work_in(numbers)?;
     graph.finish(model, numbers)
 }
 
@@ -724,8 +735,8 @@ mod tests {
         graph.model()
     }
 
-    fn rewritten(changes: &Changes, numbers: Numbers) -> Graph {
-        let bytes = rewrite(&model(), changes, numbers).unwrap();
+    fn rewritten(outputs: Option<&[(&str, &[u64])]>, numbers: Numbers) -> Graph {
+        let bytes = rewrite(&model(), outputs, numbers).unwrap();
         let (_, whole) = graph(&bytes).unwrap();
         Graph::parse(&bytes[whole.body.0..whole.body.1]).unwrap()
     }
@@ -736,7 +747,7 @@ mod tests {
 
     #[test]
     fn quantized_products_become_plain_ones_with_the_published_weights() {
-        let graph = rewritten(&Changes::default(), Numbers::Floats);
+        let graph = rewritten(None, Numbers::Floats);
         assert_eq!(kinds(&graph), ["MatMul", "Reshape", "Sqrt"]);
         assert_eq!(graph.ops[0].inputs, ["x", "w8_float"]);
         // A scale for each column.
@@ -748,7 +759,7 @@ mod tests {
 
     #[test]
     fn halves_cover_inputs_weights_and_outputs() {
-        let graph = rewritten(&Changes::default(), Numbers::HalfFloats);
+        let graph = rewritten(None, Numbers::HalfFloats);
         assert_eq!(graph.weights["w8_float"].kind, FLOAT16);
         assert_eq!(graph.weights["shape"].kind, INT64);
         assert_eq!(graph.inputs, [value_info("x", FLOAT16, &[1, 1, 2])]);
@@ -759,21 +770,33 @@ mod tests {
     }
 
     #[test]
-    fn the_graph_ends_early_and_goes_on_for_one_place() {
-        let cut = Changes {
-            outputs: Some(&[("y", &[1, 1, 2])]),
-            only_at: Some("scaled"),
-        };
-        let graph = rewritten(&cut, Numbers::Bytes);
+    fn the_graph_ends_early() {
+        let graph = rewritten(Some(&[("y", &[1, 1, 2])]), Numbers::Bytes);
         assert_eq!(kinds(&graph).last(), Some(&"Reshape"));
-        let gather = &graph.ops[graph.ops.len() - 2];
-        assert_eq!(gather.inputs, ["scaled", POSITION]);
-        assert_eq!(graph.ops.last().unwrap().inputs[0], gather.output());
-        assert_eq!(value_name(&graph.inputs[1]).unwrap(), POSITION);
-        let missing = Changes {
-            only_at: Some("nothing"),
-            ..Changes::default()
+    }
+
+    #[test]
+    fn signed_matrices_give_the_same_products() {
+        let mut graph = Graph::of(&model()).unwrap();
+        let old = graph.weights.clone();
+        graph.signed();
+        let product = graph.ops.iter().find(|op| op.kind == "MatMulInteger");
+        let [_, matrix, _, zero] = &product.unwrap().inputs[..] else {
+            panic!("no zero points");
         };
-        assert!(rewrite(&model(), &missing, Numbers::Bytes).is_err());
+        let less = |graph: &HashMap<String, Tensor>, matrix: &str, zero: &str| {
+            let zero = graph[zero].floats().unwrap()[0];
+            let values = graph[matrix].floats().unwrap().into_iter();
+            values.map(|v| v - zero).collect::<Vec<f32>>()
+        };
+        assert_eq!(graph.weights[matrix].kind, INT8);
+        assert_eq!(
+            less(&graph.weights, matrix, zero),
+            less(
+                &old,
+                matrix.trim_end_matches("_signed"),
+                zero.trim_end_matches("_signed")
+            )
+        );
     }
 }

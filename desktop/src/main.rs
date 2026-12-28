@@ -120,7 +120,12 @@ mod desktop {
     };
     use windows_sys::Win32::{
         Foundation::CloseHandle,
-        System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject},
+        System::Threading::{
+            GetCurrentProcess, OpenProcess, PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+            PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE,
+            PROCESS_SYNCHRONIZE, ProcessPowerThrottling, SetProcessInformation,
+            WaitForSingleObject,
+        },
         UI::{
             Shell::ShellExecuteW,
             WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW, SW_SHOWNORMAL},
@@ -184,6 +189,27 @@ mod desktop {
     /// Folder holding Lilyzono.exe, where updates are installed.
     fn install_dir() -> Option<PathBuf> {
         env::current_exe().ok()?.parent().map(Path::to_path_buf)
+    }
+
+    /// Asks Windows for full speed while another window is in front, which is how the Companion
+    /// works. Otherwise it may run the app on the efficient cores alone, where finding and reading
+    /// text on an i7-13650HX took up to four times as long.
+    fn stay_fast() {
+        let state = PROCESS_POWER_THROTTLING_STATE {
+            Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+            ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+            StateMask: 0,
+        };
+        // SAFETY: Windows reads the structure, whose size is given. Without it the app is only
+        // slower, so nothing is done about a failure.
+        unsafe {
+            SetProcessInformation(
+                GetCurrentProcess(),
+                ProcessPowerThrottling,
+                (&raw const state).cast(),
+                size_of_val(&state) as u32,
+            );
+        }
     }
 
     /// After an update the new version is started with the old one's id and
@@ -369,6 +395,7 @@ mod desktop {
     }
 
     pub fn run() -> Result<(), Box<dyn Error>> {
+        stay_fast();
         wait_for_previous();
         if let Some(dir) = install_dir() {
             install::cleanup(&dir);
