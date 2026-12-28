@@ -153,7 +153,7 @@ Lần đầu mở, app hiện **Hướng dẫn** với một trang tập. Lần 
 | Google Dịch | Lời thoại |
 | ChatGPT hoặc API Key | Lời thoại. Trong Studio, model đọc được ảnh còn nhận cả ảnh trang; trong Đồng hành thì không |
 | Chat với Agent | Tin nhắn và đoạn chat gần đây, tới model bạn nối |
-| **Tìm trên mạng** trong Tủ truyện | Tên truyện bạn tìm, tới MangaDex và các danh mục bạn đã thêm; tên bộ bạn mở, tới Wikipedia |
+| **Tìm trên mạng** trong Tủ truyện | Tên truyện bạn tìm, tới MangaDex, AniList và các danh mục bạn đã thêm; tên bộ bạn mở, tới Wikipedia. **Tìm trên Google** mở trình duyệt với tên truyện |
 | LilyDive, khi yêu cầu cần model | Yêu cầu của bạn, tên các nút và chữ trong các ô đang hiện, gồm cả lời thoại. Không gửi ảnh và API Key |
 
 Với Ollama và LM Studio, dữ liệu tới chương trình đó trên máy bạn. Model được tải từ Hugging Face. App hỏi GitHub xem có bản mới không khi mở và sau mỗi sáu giờ. App không gửi thống kê sử dụng.

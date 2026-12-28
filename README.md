@@ -153,7 +153,7 @@ On the first start the app opens its **Quick guide** with a practice page. The f
 | Google Translate | The dialogue |
 | ChatGPT or an API key | The dialogue. In Studio, a model that can read pictures also gets the page picture; in Companion it does not |
 | Chat in the Agent tab | Your message and the recent chat, to the model you connected |
-| **Find online** in the Bookshelf | The title you search for, to MangaDex and the catalogs you added; for a comic you open, its name to Wikipedia |
+| **Find online** in the Bookshelf | The title you search for, to MangaDex, AniList and the catalogs you added; for a comic you open, its name to Wikipedia. **Search on Google** opens your browser with the title |
 | LilyDive, when a request needs a model | Your request, the names of the buttons and the text in the fields on screen, including the dialogue. No pictures and no API keys |
 
 With Ollama and LM Studio, this goes to that program on your computer. Models are downloaded from Hugging Face. The app asks GitHub for a new version when it starts and every six hours. It sends no usage statistics.

@@ -153,7 +153,7 @@ Au premier démarrage, l'application ouvre son **Quick guide** avec une page d'e
 | Google Translate | Les dialogues |
 | ChatGPT ou une clé API | Les dialogues. Dans Studio, un modèle capable de lire les images reçoit aussi l'image de la page ; dans Companion, non |
 | Le chat de l'onglet Agent | Votre message et le chat récent, au modèle que vous avez connecté |
-| **Find online** dans Bookshelf | Le titre recherché, à MangaDex et aux catalogues ajoutés ; pour une œuvre ouverte, son nom à Wikipedia |
+| **Find online** dans Bookshelf | Le titre recherché, à MangaDex, à AniList et aux catalogues ajoutés ; pour une œuvre ouverte, son nom à Wikipedia. **Search on Google** ouvre votre navigateur avec le titre |
 | LilyDive, quand une demande a besoin d'un modèle | Votre demande, les noms des boutons et le texte des champs à l'écran, y compris les dialogues. Ni images ni clés API |
 
 Avec Ollama et LM Studio, ces données vont à ce programme sur votre ordinateur. Les modèles viennent de Hugging Face. L'application demande à GitHub s'il existe une nouvelle version au démarrage et toutes les six heures. Elle n'envoie aucune statistique d'utilisation.
