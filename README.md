@@ -14,9 +14,9 @@
 
 <p align="center">About 125 MB, for 64-bit Windows 10 and 11. No installer: extract the ZIP and open the app. <a href="#install">How to install</a></p>
 
-![The Companion replaces the Japanese in the balloons with English, and does so again when the page is scrolled](docs/images/companion-demo-en.webp)
+![A Japanese page and the same page as Studio cleans and letters it](docs/images/ultra-demo-en.webp)
 
-<p align="center"><sub>Two views of a page, in real time: 0.58 and 0.43 seconds after the scrolling stopped, on a laptop with an RTX 4060.<br>The English lines were prepared; a translator adds the time it needs to answer.</sub></p>
+<p align="center"><sub>The result of <b>Ultra</b>, the default in Studio: about 4 seconds a page on a laptop with an RTX 4060, without the time of the translator.<br>Left is the original. No box was moved and nothing was retouched; the English lines were prepared, and the waiting is left out.</sub></p>
 
 <p align="center"><a href="#companion">Companion</a> · <a href="#lilydive">LilyDive</a> · <a href="#studio">Studio</a> · <a href="#translators">Translators</a> · <a href="#install">Install</a> · <a href="#what-leaves-your-computer">What leaves your computer</a> · <a href="#build-from-source">Build from source</a></p>
 
@@ -31,6 +31,10 @@ If Lilyzono is useful to you, a star on this page helps other readers and transl
 ## Companion
 
 <p align="center"><img src="desktop/assets/pet/idle.webp" width="20%" align="middle" alt="The Companion character"><img src="docs/brand/tagline-en.svg" width="79%" align="middle" alt="Read translated comics from any platform right on your computer"></p>
+
+![The Companion replaces the Japanese in the balloons with English, and does so again when the page is scrolled](docs/images/companion-demo-en.webp)
+
+<p align="center"><sub>Two views of a page, in real time: 0.58 and 0.43 seconds after the scrolling stopped, on a laptop with an RTX 4060.<br>The English lines were prepared; a translator adds the time it needs to answer.</sub></p>
 
 Read in your browser or comic reader as usual. When you stop scrolling, Lilyzono translates the part in view; when you scroll on, the translation goes away.
 
@@ -50,7 +54,7 @@ Read in your browser or comic reader as usual. When you stop scrolling, Lilyzono
 
 These are Japanese pages with the **Fast** preview and the models already loaded. Sound effects were kept in the first row and removed in the others. Google Translate gets the lines of a page in one request. To letter pages this fast in Studio, choose **Fast** under **Config → Choose the speed**.
 
-<sub>The pictures at the top of this page are what the Companion drew, with the fonts that laptop has. The page is shown with permission and is not covered by this repository's license.</sub>
+<sub>The recording above is what the Companion drew with **Fast**, which covers the original text with the background colour, so text on the drawing leaves a blur. It uses the fonts that laptop has. The page is shown with permission and is not covered by this repository's license.</sub>
 
 **Scan chapter** captures a whole chapter from that window as pages to work on in Studio, and does not call any translator:
 

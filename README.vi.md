@@ -14,9 +14,9 @@
 
 <p align="center">Khoảng 125 MB, cho Windows 10 và 11 bản 64-bit. Không có bộ cài: giải nén ZIP rồi mở app là dùng được. <a href="#cài-app">Hướng dẫn chi tiết</a></p>
 
-![Đồng hành thay chữ Nhật trong bóng thoại bằng tiếng Việt, cuộn trang thì dịch tiếp phần mới](docs/images/companion-demo-vi.webp)
+![Trang tiếng Nhật và chính trang đó sau khi Studio xóa chữ rồi dàn chữ tiếng Việt](docs/images/ultra-demo-vi.webp)
 
-<p align="center"><sub>Hai phần của một trang, chạy đúng tốc độ thật: 0,68 và 0,44 giây sau khi ngừng cuộn, trên laptop RTX 4060.<br>Lời Việt được chuẩn bị sẵn; khi dùng bộ dịch thì cộng thêm thời gian bộ dịch trả lời.</sub></p>
+<p align="center"><sub>Kết quả của <b>Xử lý Ultra</b>, chế độ mặc định trong Studio: khoảng 4 giây mỗi trang trên laptop RTX 4060, chưa tính thời gian dịch.<br>Bên trái là bản gốc. Không dời khung, không sửa tay; lời Việt được chuẩn bị sẵn và đã cắt thời gian chờ.</sub></p>
 
 <p align="center"><a href="#đồng-hành">Đồng hành</a> · <a href="#lilydive">LilyDive</a> · <a href="#studio">Studio</a> · <a href="#bộ-dịch">Bộ dịch</a> · <a href="#cài-app">Cài app</a> · <a href="#dữ-liệu-nào-rời-khỏi-máy">Dữ liệu nào rời khỏi máy</a> · <a href="#dựng-từ-mã-nguồn">Dựng từ mã nguồn</a></p>
 
@@ -31,6 +31,10 @@ Nếu thấy Lilyzono có ích, bạn tặng repo một sao để nhiều ngư�
 ## Đồng hành
 
 <p align="center"><img src="desktop/assets/pet/idle.webp" width="20%" align="middle" alt="Nhân vật Đồng hành"><img src="docs/brand/tagline-vi.svg" width="79%" align="middle" alt="Đọc truyện dịch mọi nền tảng ngay trên máy của bạn"></p>
+
+![Đồng hành thay chữ Nhật trong bóng thoại bằng tiếng Việt, cuộn trang thì dịch tiếp phần mới](docs/images/companion-demo-vi.webp)
+
+<p align="center"><sub>Hai phần của một trang, chạy đúng tốc độ thật: 0,68 và 0,44 giây sau khi ngừng cuộn, trên laptop RTX 4060.<br>Lời Việt được chuẩn bị sẵn; khi dùng bộ dịch thì cộng thêm thời gian bộ dịch trả lời.</sub></p>
 
 Đọc truyện trong trình duyệt hoặc ứng dụng đọc truyện như bình thường. Khi bạn dừng cuộn, Lilyzono dịch phần đang hiện; khi bạn cuộn tiếp, bản dịch ẩn đi.
 
@@ -50,7 +54,7 @@ Nếu thấy Lilyzono có ích, bạn tặng repo một sao để nhiều ngư�
 
 Đây là truyện tiếng Nhật, kiểu hiển thị **Nhanh**, khi model đã nạp xong. Hàng đầu giữ SFX, hai hàng sau xóa SFX. Google Dịch nhận mọi câu của trang trong một lần gửi. Muốn Studio cũng nhanh như vậy, chọn **Xử lý siêu tốc** trong **Cấu hình → Chọn tốc độ**.
 
-<sub>Hình ở đầu trang do Đồng hành vẽ ra, dùng font cài trên laptop đó. Trang truyện được đăng với sự cho phép và không thuộc giấy phép của repo này.</sub>
+<sub>Đoạn hình động ở trên do Đồng hành vẽ ra với kiểu **Nhanh**: phủ màu nền lên chữ gốc, nên chữ nằm trên hình vẽ để lại vệt mờ. Font là font cài trên laptop đó. Trang truyện được đăng với sự cho phép và không thuộc giấy phép của repo này.</sub>
 
 **Quét chương** chụp cả chương từ cửa sổ đó thành các trang để làm trong Studio, và không gọi bộ dịch nào:
 
