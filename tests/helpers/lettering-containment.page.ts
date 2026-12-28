@@ -100,7 +100,9 @@ function checkMangaLayer(fixture: Fixture, entry: DialogueEntry, layers: PsdExpo
   } else {
     throw new Error(`Unexpected Vietnamese manga font: ${family}`);
   }
-  if (Math.abs(info.style.leading / info.style.fontSize - 1.28) > 0.001) throw new Error('Unexpected manga line spacing');
+  // As close as the marks allow: 1.08 in WildWords2, 1.19 in Shantell Sans.
+  const pitch = info.style.leading / info.style.fontSize;
+  if (pitch < 1 || pitch > 1.2) throw new Error(`Unexpected manga line spacing: ${pitch}`);
   if (entry.style || entry.translation !== fixture.text) throw new Error('Rendering changed the editable dialogue');
 }
 

@@ -268,7 +268,20 @@ pub fn open_interior(
         }
         // The printed text is still there: what it encloses belongs to the balloon.
         let outside: Vec<bool> = found.iter().map(|inside| !inside).collect();
-        let edge = (0..outside.len()).filter(|&i| side(i).contains(&true));
+        // A letter cut off by the edge of the page is no outside either.
+        let letter = |i: usize| {
+            let (x, y) = ((i % width) as f64, (i / width) as f64);
+            x >= text.left - 2.0
+                && x < text.right + 2.0
+                && y >= text.top - 2.0
+                && y < text.bottom + 2.0
+        };
+        let edge = (0..outside.len()).filter(|&i| {
+            side(i)
+                .iter()
+                .zip(page_edges)
+                .any(|(at, page)| *at && !(page && letter(i)))
+        });
         let beyond = flood(&outside, width, edge);
         let covered = rows
             .clone()
@@ -453,6 +466,30 @@ mod tests {
         let left = lobe(&inside, W, H, text[0], &text[1..]).unwrap().room;
         assert!(left.right < 85.0 && left.left < 12.0, "{left:?}");
         near(left, 38.0, 90.0, 8.0);
+    }
+
+    #[test]
+    fn letters_cut_by_the_page_edge_are_inside_the_balloon() {
+        // The lower part of a balloon is below the page, and a stroke runs down there.
+        let shape = discs(&[[90.0, H as f64, 60.0]]);
+        let mut rgba: Vec<u8> = shape
+            .iter()
+            .flat_map(|&inside| if inside { [255; 4] } else { [30, 30, 30, 255] })
+            .collect();
+        for y in H - 40..H {
+            for x in 86..92 {
+                rgba[(y * W + x) * 4..][..3].fill(0);
+            }
+        }
+        let text = around(90.0, H as f64 - 20.0, 30.0, 40.0);
+        let inside = open_interior(&rgba, W, H, text, [false, false, false, true]).unwrap();
+        assert!(inside[(H - 1) * W + 88]);
+        near(
+            lobe(&inside, W, H, text, &[]).unwrap().room,
+            90.0,
+            H as f64 - 26.0,
+            8.0,
+        );
     }
 
     #[test]

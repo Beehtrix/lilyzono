@@ -351,12 +351,11 @@ export async function renderPage(
       mangaVi: true,
       font: MANGA_DIALOGUE_FONT,
       uppercase: true,
-      leading: classification.autoViLeading,
       align: 'center' as const,
     } };
     return entry;
   });
-  let printable = needsProfile ? withRoleFonts(styled, family, presets) : styled;
+  let printable = needsProfile ? withRoleFonts(styled, family, presets, language) : styled;
   const wildWords = installedDialogueFont();
   if (wildWords && wildWords !== MANGA_DIALOGUE_FONT) {
     printable = printable.map(entry => entry.style?.font === MANGA_DIALOGUE_FONT

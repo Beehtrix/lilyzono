@@ -41,7 +41,7 @@ export function captureSeriesStyle(font: string, value: EntryStyle | undefined):
   }
   if (source.mangaVi) {
     style.mangaVi = true;
-    style.leading = source.leading && source.leading >= 1 && source.leading <= 2.5 ? source.leading : 1.26;
+    if (source.leading && source.leading >= 1 && source.leading <= 2.5) style.leading = source.leading;
   }
   const ranges = { stroke: [0, 24], letterSpacing: [-4, 20], rotate: [-45, 45], curve: [-100, 100] } as const;
   for (const key of Object.keys(ranges) as Array<keyof typeof ranges>) {

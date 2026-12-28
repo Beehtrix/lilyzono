@@ -1,5 +1,5 @@
 import { maybeById } from '../types/dom.js';
-import { type DialogueEntry, type EntryStyle, type FontRole } from '../types/domain.js';
+import { type DialogueEntry, type EntryStyle, type FontRole, type TargetLanguage } from '../types/domain.js';
 import { tf } from '../i18n.js';
 import { setStatus } from '../status.js';
 import { PageJsonOp, type EditorCoreExports, type FontDefinition } from '../types/wasm.js';
@@ -10,7 +10,7 @@ import { textFont } from './paint.js';
 const STORE = 'gai-bang';
 const MAX_FONT_BYTES = 8 * 1024 * 1024;
 export const MANGA_DIALOGUE_FONT = '000 WildWords2 TB';
-export const MANGA_DIALOGUE_LEADING = 1.28;
+const MANGA_DIALOGUE_LEADING = 1.28;
 export const VIETNAMESE_HANDWRITING_FONT = 'Shantell Sans';
 export const ENGLISH_DIALOGUE_FONT = 'Comic Neue';
 const DISPLAY_FONT = '000 ObelixPro TB';
@@ -94,7 +94,7 @@ function fontDefinitions(core: EditorCoreExports): FontDefinition[] {
 
 // Resolve unstyled entries (including older saved chapters) from the same
 // profile as the inspector. Temporary rendering fallbacks must not be saved.
-export function withRoleFonts(entries: DialogueEntry[], pageFont: string, definitions: FontDefinition[]): DialogueEntry[] {
+export function withRoleFonts(entries: DialogueEntry[], pageFont: string, definitions: FontDefinition[], language: TargetLanguage): DialogueEntry[] {
   const families = new Map(definitions.map(({ role, family }) => [role, family]));
   return entries.map(entry => {
     const custom = entry.style?.font?.trim();
@@ -105,7 +105,8 @@ export function withRoleFonts(entries: DialogueEntry[], pageFont: string, defini
     if (!font) return entry;
     return { ...entry, fontRole: role, style: {
       ...entry.style, font,
-      ...(font === MANGA_DIALOGUE_FONT ? { leading: entry.style?.leading ?? MANGA_DIALOGUE_LEADING } : {}),
+      // The core spaces Vietnamese lines by the marks in them.
+      ...(font === MANGA_DIALOGUE_FONT && language !== 'vi' ? { leading: entry.style?.leading ?? MANGA_DIALOGUE_LEADING } : {}),
       ...(role === 'thought' ? { italic: entry.style?.italic ?? true } : {}),
     } };
   });

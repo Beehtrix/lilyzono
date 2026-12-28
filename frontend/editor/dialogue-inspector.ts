@@ -21,7 +21,6 @@ import {
   installedDialogueFont,
   listAvailableFonts,
   MANGA_DIALOGUE_FONT,
-  MANGA_DIALOGUE_LEADING,
   preparePresetFonts,
   VIETNAMESE_HANDWRITING_FONT,
 } from '../lettering/preset-fonts.js';
@@ -82,7 +81,7 @@ export const KOHARU_STYLE_PRESETS: readonly KoharuStylePreset[] = [
     fontRole: 'normal',
     style: {
       font: MANGA_DIALOGUE_FONT,
-      leading: MANGA_DIALOGUE_LEADING,
+      leading: undefined,
       bold: false,
       italic: false,
       uppercase: undefined,
@@ -101,7 +100,7 @@ export const KOHARU_STYLE_PRESETS: readonly KoharuStylePreset[] = [
     fontRole: 'normal',
     style: {
       font: MANGA_DIALOGUE_FONT,
-      leading: MANGA_DIALOGUE_LEADING,
+      leading: undefined,
       align: 'center',
       bold: false,
       italic: false,
@@ -120,7 +119,7 @@ export const KOHARU_STYLE_PRESETS: readonly KoharuStylePreset[] = [
     viLabel: 'Manga Việt',
     fontRole: 'normal',
     style: {
-      mangaVi: true, font: MANGA_DIALOGUE_FONT, leading: 1.31,
+      mangaVi: true, font: MANGA_DIALOGUE_FONT, leading: undefined,
       uppercase: true, bold: false, italic: false, align: 'center',
       fill: [0, 0, 0], strokeFill: [255, 255, 255], stroke: 0,
       vertical: false, shadow: false, letterSpacing: 0, curve: 0, rotate: 0, fillEnd: undefined,
@@ -1456,7 +1455,7 @@ export function createDialogueInspector(
   const applyBatchStyle = (sourceStyle: EntryStyle, targetFont: string): void => {
     const entries = state.entries.map(entry => {
       const nextStyle: EntryStyle = { ...entry.style };
-      if (sourceStyle.mangaVi) nextStyle.leading = sourceStyle.leading ?? 1.26;
+      if (sourceStyle.mangaVi) nextStyle.leading = sourceStyle.leading;
       for (const key of batchStyleKeys) {
         const value = sourceStyle[key];
         if (value === undefined) delete nextStyle[key];
@@ -1480,7 +1479,7 @@ export function createDialogueInspector(
     const entries = state.entries.map((entry, idx) => {
       if (idx === index) return entry;
       const nextStyle: EntryStyle = { ...entry.style };
-      if (sourceStyle.mangaVi) nextStyle.leading = sourceStyle.leading ?? 1.26;
+      if (sourceStyle.mangaVi) nextStyle.leading = sourceStyle.leading;
       for (const key of batchStyleKeys) {
         const value = sourceStyle[key];
         if (value === undefined) delete nextStyle[key];

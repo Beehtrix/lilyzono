@@ -1,5 +1,8 @@
 //! Conservative reuse for a live reading preview, never for an exported page.
 
+use crate::cleanup::luma;
+use crate::components::parts;
+
 fn valid(data: &[u8], w: usize, h: usize) -> bool {
     w != 0 && h != 0 && w.checked_mul(h).and_then(|n| n.checked_mul(4)) == Some(data.len())
 }
@@ -59,6 +62,8 @@ pub fn displacement(old: &[u8], new: &[u8], w: usize, h: usize) -> Option<i32> {
 const REACH: usize = 5;
 /// How far a channel may be from the paper before the pixel counts as drawn.
 const DRAWN: u8 = 48;
+/// How wide the light rim around printed letters is at most, in pixels.
+const RIM_STEPS: usize = 6;
 
 /// Which pixels of the box lie inside its balloon. The corners of a box often
 /// reach over the outline: a drawn line that comes in from outside is kept, and
@@ -139,7 +144,139 @@ fn inside(
     )
 }
 
-/// Paint only the selected text box, and of that what lies in the balloon. Sample the surrounding ring, not the
+/// Around printed letters the drawing is kept at least this light, as a rim.
+const RIM: f64 = 200.0;
+/// Letters are at least this dark.
+const INK: f64 = 110.0;
+
+/// Fills the masked pixels with the tone of the ground around them. It is read
+/// at points a few pixels apart, as the shade that three quarters of the unmasked
+/// pixels near there reach at most: strokes of the drawing are the smaller part,
+/// and a mean would carry them into the fill as stains. Between the points it
+/// changes evenly.
+fn melt(rgba: &mut [u8], mask: &[bool], w: usize, h: usize) {
+    const STEP: usize = 12;
+    const NEAR: usize = 20;
+    /// Of the pixels near a point, in percent.
+    const GROUND: usize = 75;
+    let (cols, rows) = (w.div_ceil(STEP) + 1, h.div_ceil(STEP) + 1);
+    let tone = |x: std::ops::Range<usize>, y: std::ops::Range<usize>| {
+        let mut counts = [[0usize; 256]; 3];
+        let mut n = 0;
+        for at in y.flat_map(|y| x.clone().map(move |x| y * w + x)) {
+            if !mask[at] {
+                (0..3).for_each(|c| counts[c][usize::from(rgba[at * 4 + c])] += 1);
+                n += 1;
+            }
+        }
+        // Of a few pixels most may well be a stroke.
+        (n > NEAR * NEAR / 2).then(|| {
+            counts.map(|counts| {
+                let mut below = 0;
+                let found = counts.iter().position(|v| {
+                    below += v;
+                    below * 100 >= n * GROUND
+                });
+                found.unwrap_or(255) as f64
+            })
+        })
+    };
+    let all = tone(0..w, 0..h).unwrap_or([255.0; 3]);
+    let grid: Vec<[f64; 3]> = (0..rows * cols)
+        .map(|i| {
+            let around = |at: usize, end: usize| at.saturating_sub(NEAR)..(at + NEAR).min(end);
+            tone(around(i % cols * STEP, w), around(i / cols * STEP, h)).unwrap_or(all)
+        })
+        .collect();
+    for at in (0..w * h).filter(|&at| mask[at]) {
+        let (x, y) = (at % w, at / w);
+        let (i, j) = (x / STEP, y / STEP);
+        let (u, v) = (
+            (x % STEP) as f64 / STEP as f64,
+            (y % STEP) as f64 / STEP as f64,
+        );
+        for c in 0..3 {
+            let row = |j: usize| grid[j * cols + i][c] * (1.0 - u) + grid[j * cols + i + 1][c] * u;
+            rgba[at * 4 + c] = (row(j) * (1.0 - v) + row(j + 1) * v).round() as u8;
+        }
+    }
+}
+
+/// Paint over the letters printed on a drawing and leave the rest of the box.
+/// A letter is ink that ends inside the box; the drawing goes on outside. Once
+/// most of the text is found that way, letters that touch the drawing are
+/// covered with the column they stand in. `false` when too little is found, as
+/// with light letters on a dark drawing.
+fn letters(
+    source: &[u8],
+    overlay: &mut [u8],
+    w: usize,
+    h: usize,
+    [l, t, r, b]: [usize; 4],
+) -> bool {
+    /// Room for the fill to see the drawing around the letters.
+    const PAD: usize = 12;
+    let (left, top) = (l.saturating_sub(PAD), t.saturating_sub(PAD));
+    let (width, height) = ((r + PAD).min(w) - left, (b + PAD).min(h) - top);
+    let mut crop = Vec::with_capacity(width * height * 4);
+    for y in top..top + height {
+        crop.extend_from_slice(&source[(y * w + left) * 4..(y * w + left + width) * 4]);
+    }
+    let light: Vec<f64> = (0..width * height).map(|i| luma(&crop, i * 4)).collect();
+    let ink: Vec<bool> = light.iter().map(|&v| v < INK).collect();
+    let across = l - left..r - left;
+    let down = t - top..b - top;
+    let boxed = |at: usize| across.contains(&(at % width)) && down.contains(&(at / width));
+    let mut mask = vec![false; ink.len()];
+    // Letters in each column and row of the box: most marks are a few pixels of art.
+    let (mut cols, mut rows) = (vec![0usize; width], vec![0usize; height]);
+    for part in parts(&ink, width, height, true) {
+        let inside = part.iter().filter(|&&at| boxed(at)).count();
+        if inside * 10 < part.len() * 9 {
+            continue;
+        }
+        for at in part {
+            mask[at] = true;
+            cols[at % width] += 1;
+            rows[at / width] += 1;
+        }
+    }
+    let filled = |set: &[usize], of: usize| set.iter().filter(|n| **n > 1).count() * 5 >= of * 2;
+    if !filled(&cols, r - l) || !filled(&rows, b - t) {
+        return false;
+    }
+    let enough = (b - t) / 12;
+    for at in (0..mask.len()).filter(|&at| ink[at] && boxed(at)) {
+        mask[at] |= cols[at % width] > enough;
+    }
+    // The soft edge of the letters, then the rim as far as it is light.
+    let mut grow = |wanted: &dyn Fn(usize) -> bool| {
+        let old = mask.clone();
+        let near = |at: usize| {
+            let (x, y) = (at % width, at / width);
+            (y.saturating_sub(1)..(y + 2).min(height))
+                .any(|v| (x.saturating_sub(1)..(x + 2).min(width)).any(|u| old[v * width + u]))
+        };
+        for at in (0..old.len()).filter(|&at| !old[at] && wanted(at) && near(at)) {
+            mask[at] = true;
+        }
+    };
+    grow(&|_| true);
+    for _ in 0..RIM_STEPS {
+        grow(&|at| light[at] >= RIM);
+    }
+    grow(&|at| !ink[at]);
+    melt(&mut crop, &mask, width, height);
+    for at in (0..mask.len()).filter(|&at| mask[at]) {
+        let to = ((top + at / width) * w + left + at % width) * 4;
+        overlay[to..to + 3].copy_from_slice(&crop[at * 4..at * 4 + 3]);
+        overlay[to + 3] = 255;
+    }
+    true
+}
+
+/// Paint only the selected text box, and of that what lies in the balloon, or
+/// only the letters when they are printed on a drawing. Sample the surrounding ring, not the
 /// lettering itself. Medians resist isolated ink and panel lines.
 pub fn paper(source: &[u8], overlay: &mut [u8], w: usize, h: usize, bounds: [usize; 4]) -> bool {
     let [l, t, r, b] = bounds;
@@ -173,7 +310,19 @@ pub fn paper(source: &[u8], overlay: &mut [u8], w: usize, h: usize, bounds: [usi
             })
             .unwrap_or(0) as u8
     });
-    let inside = inside(source, w, h, bounds, [red, green, blue]);
+    let paper = [red, green, blue];
+    let even = |v: usize, c: usize| v.abs_diff(usize::from(paper[c])) <= 12;
+    // The least even channel. Around lines on 14 windows of a comic, paper had
+    // 0.64 and more, drawings 0.35 and less.
+    let level = (0..3).map(|c| {
+        let near = counts[c].iter().enumerate().filter(|(v, _)| even(*v, c));
+        near.map(|(_, n)| n).sum::<usize>()
+    });
+    let drawing = level.min().is_some_and(|near| near * 2 < n);
+    let inside = inside(source, w, h, bounds, paper);
+    if (drawing || inside.is_none()) && letters(source, overlay, w, h, bounds) {
+        return true;
+    }
     for y in t..b {
         let row = overlay[(y * w + l) * 4..(y * w + r) * 4]
             .as_chunks_mut::<4>()
@@ -265,6 +414,50 @@ mod tests {
         // The word is covered, up to the edge of the box that it touches.
         assert!((24..96).all(|x| (56..64).all(|y| at(x, y))));
         assert!(at(60, 24) && at(60, 95));
+    }
+
+    #[test]
+    fn fast_paper_keeps_the_drawing_between_printed_letters() {
+        // Slanted grey strokes, and on them two columns of black squares with a light rim.
+        let (w, h) = (120, 160);
+        let art = |x: usize, y: usize| {
+            if (x + y) % 40 < 2 {
+                40
+            } else {
+                90 + (x + y) as u8 / 2
+            }
+        };
+        let cell = |x: usize, y: usize, grow: usize| {
+            [36, 66].iter().any(|&left| {
+                (0..5).any(|row| {
+                    let top = 32 + row * 20;
+                    (left - grow..left + 14 + grow).contains(&x)
+                        && (top - grow..top + 14 + grow).contains(&y)
+                })
+            })
+        };
+        let mut page = Vec::new();
+        for (y, x) in (0..h).flat_map(|y| (0..w).map(move |x| (y, x))) {
+            let v = match (cell(x, y, 0), cell(x, y, 2)) {
+                (true, _) => 0,
+                (_, true) => 250,
+                _ => art(x, y),
+            };
+            page.extend([v, v, v, 255]);
+        }
+        let mut layer = vec![0; page.len()];
+        assert!(paper(&page, &mut layer, w, h, [34, 30, 82, 128]));
+        let at = |x: usize, y: usize| &layer[(y * w + x) * 4..][..4];
+        for (y, x) in (30..128).flat_map(|y| (34..82).map(move |x| (y, x))) {
+            if cell(x, y, 0) {
+                // As light as the ground there, neither black nor white.
+                assert_eq!(at(x, y)[3], 255, "{x} {y}");
+                assert!((90..=240).contains(&at(x, y)[0]), "{x} {y} {:?}", at(x, y));
+            }
+        }
+        // Between the columns the drawing stays.
+        let kept = (30..128).filter(|y| at(58, *y)[3] == 0).count();
+        assert!(kept > 60, "{kept}");
     }
 
     #[test]

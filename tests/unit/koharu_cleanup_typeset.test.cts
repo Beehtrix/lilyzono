@@ -382,17 +382,19 @@ test('the defaults use the four Studio roles without replacing saved fonts or mu
   const families = ['000 WildWords2 TB', '000 AnimeAce3 [TeddyBear]', '00 CE Scriptorama Markdown JF', 'MTO augie'];
   const definitions = ['normal', 'thought', 'square', 'sfx'].map((role, i) => ({ role, family: families[i] }));
   const entries = definitions.map(({ role }) => ({ kind: 'dialogue', fontRole: role }));
-  const auto = mod.withRoleFonts(entries, 'Arial', definitions);
+  const auto = mod.withRoleFonts(entries, 'Arial', definitions, 'en');
   assert.deepEqual(Array.from(auto, e => e.style.font), families);
   assert.equal(auto[0].style.leading, 1.28);
+  // Vietnamese lines are spaced by the marks in them, in the core.
+  assert.equal(mod.withRoleFonts(entries, 'Arial', definitions, 'vi')[0].style.leading, undefined);
   assert.equal(auto[1].style.italic, true);
   assert.equal(entries[0].style, undefined);
   const manual = { kind: 'dialogue', manual: true, style: { leading: 1.5 } };
   const selected = { kind: 'dialogue', style: { font: 'My Lettering' } };
-  const [a, b, c] = mod.withRoleFonts([manual, selected, { kind: 'dialogue' }], 'Arial', definitions);
+  const [a, b, c] = mod.withRoleFonts([manual, selected, { kind: 'dialogue' }], 'Arial', definitions, 'vi');
   assert.equal(a.style.font, families[0]); assert.equal(a.style.leading, 1.5);
   assert.equal(b, selected); assert.equal(c.style.font, families[0]);
-  assert.equal(mod.withRoleFonts([manual], 'Custom page font', definitions)[0], manual);
+  assert.equal(mod.withRoleFonts([manual], 'Custom page font', definitions, 'vi')[0], manual);
 });
 
 test('createDialogueInspector applies Koharu 1-click presets, uppercase/letterSpacing batch styles, and Auto size reset', () => {
@@ -434,7 +436,7 @@ test('createDialogueInspector applies Koharu 1-click presets, uppercase/letterSp
   assert.equal(inspector.entries[0].style.font, '000 WildWords2 TB');
   assert.equal(inspector.applyPreset('manga'), true);
   assert.equal(inspector.entries[0].style.font, '000 WildWords2 TB');
-  assert.equal(inspector.entries[0].style.leading, 1.28);
+  assert.equal(inspector.entries[0].style.leading, undefined);
   assert.deepEqual(inspector.entries[0].room, room);
   assert.deepEqual(inspector.entries[0].source, source);
   assert.equal(inspector.applyPreset('manga-vi'), true);
@@ -444,7 +446,7 @@ test('createDialogueInspector applies Koharu 1-click presets, uppercase/letterSp
   assert.equal(vi.italic, false);
   assert.equal(vi.bold, false);
   assert.equal(vi.uppercase, true);
-  assert.equal(vi.leading, 1.31);
+  assert.equal(vi.leading, undefined);
   assert.equal(vi.stroke, 0);
   assert.equal(vi.align, 'center');
   assert.equal(vi.size, 32);

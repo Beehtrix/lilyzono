@@ -866,7 +866,7 @@ export interface PageJsonContract
       psdFont?: string | null;
       sfxSizeLimits?: Array<number | null>;
       balloonContours?: Array<BalloonContour | null>;
-      glyphMetrics?: Array<{ above: number; below: number; side: number }>;
+      glyphMetrics?: Array<{ above: number; below: number; side: number; pitch: number }>;
     };
     res: LayoutResult;
   };

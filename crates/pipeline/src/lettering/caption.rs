@@ -18,6 +18,9 @@ pub const CAPTION_WORDS: usize = 24;
 /// Dialogue printed on the picture can be a few sentences. The ordinary fitter
 /// would squeeze them into the printed column.
 pub const NOTE_WORDS: usize = 80;
+/// Height of a block of dialogue on the picture, in widths, that is still easy
+/// to read. A printed column is much taller: following it puts one word on a line.
+pub const NOTE_TALLEST: f64 = 1.0;
 
 /// Something the caption must not cover.
 #[derive(Clone, Copy, Debug)]
@@ -191,7 +194,8 @@ fn wrap(
 }
 
 /// The largest size up to `target` at which `text` fits `max_width` ×
-/// `max_height`, in the narrowest block that size allows. One line may be
+/// `max_height`, in the narrowest block that size allows and that is no more
+/// than `tallest` times as high as wide, if there is one. One line may be
 /// taller than `max_height`: a printed row has no spare room above it.
 /// `measure` returns the width of a string at a size. Texts of more than
 /// `most_words` words are not fitted.
@@ -203,6 +207,7 @@ pub fn fit_caption(
     max_width: f64,
     max_height: f64,
     leading: f64,
+    tallest: f64,
     joins: &[usize],
     mut measure: impl FnMut(&str, u32) -> f64,
 ) -> Option<CaptionFit> {
@@ -256,15 +261,20 @@ pub fn fit_caption(
     widths.retain(|&width| width <= max_width);
     widths.sort_by(f64::total_cmp);
     widths.dedup();
-    let mut best: Option<(usize, f64, Vec<Row>)> = None;
+    let mut best: Option<((usize, f64), f64, Vec<Row>)> = None;
     for width in widths {
         let run = |(paragraph, start, end): Row| runs[paragraph][start][end - start - 1];
         if let Some((rows, splits)) = wrap(&paragraphs, width, joins, run)
             && fits(rows.len(), size)
-            && best.as_ref().is_none_or(|(fewest, ..)| splits < *fewest)
         {
-            best = Some((splits, width, rows));
-            if splits == 0 {
+            let over = (height(rows.len(), size) / width - tallest).max(0.0);
+            if best
+                .as_ref()
+                .is_none_or(|(least, ..)| (splits, over) < *least)
+            {
+                best = Some(((splits, over), width, rows));
+            }
+            if (splits, over) == (0, 0.0) {
                 break;
             }
         }
@@ -356,6 +366,7 @@ mod tests {
             423.0,
             423.0,
             1.1,
+            f64::INFINITY,
             &joins,
             half,
         )
@@ -371,6 +382,7 @@ mod tests {
             90.0,
             423.0,
             1.1,
+            f64::INFINITY,
             &[],
             half,
         )
@@ -387,6 +399,7 @@ mod tests {
             200.0,
             200.0,
             1.0,
+            f64::INFINITY,
             &[0],
             half,
         )
@@ -399,6 +412,7 @@ mod tests {
             200.0,
             200.0,
             1.0,
+            f64::INFINITY,
             &[],
             half,
         )
@@ -408,11 +422,48 @@ mod tests {
 
     #[test]
     fn a_printed_row_takes_one_line_and_narration_is_left_alone() {
-        let fit = fit_caption("AA BB", CAPTION_WORDS, 40.0, 400.0, 40.0, 1.2, &[], half).unwrap();
+        let fit = fit_caption(
+            "AA BB",
+            CAPTION_WORDS,
+            40.0,
+            400.0,
+            40.0,
+            1.2,
+            f64::INFINITY,
+            &[],
+            half,
+        )
+        .unwrap();
         assert_eq!((fit.size, fit.rows.len()), (40, 1));
         let long = "a ".repeat(25);
-        assert!(fit_caption(&long, CAPTION_WORDS, 20.0, 900.0, 900.0, 1.0, &[], half).is_none());
-        assert!(fit_caption(&long, NOTE_WORDS, 20.0, 900.0, 900.0, 1.0, &[], half).is_some());
+        assert!(
+            fit_caption(
+                &long,
+                CAPTION_WORDS,
+                20.0,
+                900.0,
+                900.0,
+                1.0,
+                f64::INFINITY,
+                &[],
+                half
+            )
+            .is_none()
+        );
+        assert!(
+            fit_caption(
+                &long,
+                NOTE_WORDS,
+                20.0,
+                900.0,
+                900.0,
+                1.0,
+                f64::INFINITY,
+                &[],
+                half
+            )
+            .is_some()
+        );
     }
 
     #[test]
@@ -428,6 +479,7 @@ mod tests {
             200.0,
             400.0,
             1.1,
+            f64::INFINITY,
             &joins,
             |text, size| {
                 measured += 1;
@@ -484,5 +536,28 @@ mod tests {
         assert_eq!(free, Rect::new(325.0, 150.0, 525.0, 250.0));
         let edge = caption_frame(source, panel, (106.0, 500.0), 200.0, 100.0);
         assert_eq!(edge, Rect::new(300.0, 150.0, 500.0, 250.0));
+    }
+
+    #[test]
+    fn dialogue_on_the_picture_is_no_column_of_single_words() {
+        let fit = |tallest| {
+            let text = "VÌ HẠNH PHÚC CỦA CON ĐẤY";
+            fit_caption(
+                text,
+                NOTE_WORDS,
+                20.0,
+                300.0,
+                300.0,
+                1.0,
+                tallest,
+                &[],
+                half,
+            )
+            .unwrap()
+        };
+        assert_eq!(fit(f64::INFINITY).rows.len(), 6);
+        let block = fit(NOTE_TALLEST);
+        assert_eq!(block.rows, ["VÌ HẠNH", "PHÚC CỦA", "CON ĐẤY"]);
+        assert_eq!(block.size, 20);
     }
 }

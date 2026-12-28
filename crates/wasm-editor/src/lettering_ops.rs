@@ -292,7 +292,7 @@ pub extern "C" fn lettering_layer_canvas_bounds(line_count: usize) -> *const f64
 }
 
 /// Reduces `word_count * 5` measured word metrics in `prepare_lettering_f64`
-/// into `[above, below, side]` in `lettering_f64_output`.
+/// into `[above, below, side, pitch]` in `lettering_f64_output`.
 #[unsafe(no_mangle)]
 pub extern "C" fn lettering_reduce_glyph_metrics(word_count: usize) -> *const f64 {
     STATE.with_borrow_mut(|s| {
@@ -506,6 +506,5 @@ fn classify_render_entries_json(value: &Value) -> Option<Value> {
     Some(json!({
         "kinds": kinds,
         "needsDisplayFont": res.needs_display_font,
-        "autoViLeading": res.auto_vi_leading,
     }))
 }

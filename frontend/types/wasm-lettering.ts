@@ -30,7 +30,6 @@ interface RenderEntryMetaInput {
 interface RenderEntryClassificationResult {
   kinds: number[];
   needsDisplayFont: boolean;
-  autoViLeading: number;
 }
 
 export interface LetteringJsonContract {

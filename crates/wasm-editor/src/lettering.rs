@@ -829,7 +829,7 @@ fn place_caption(
         caption::target_size(size)
     } else {
         // Dialogue size: what was read from a few dots or a torn line is not trusted.
-        size.clamp(w / 56.0, w / 32.0)
+        size.clamp(w / 56.0, w / 38.0)
     };
     let fit = |width, height| {
         caption::fit_caption(
@@ -843,6 +843,11 @@ fn place_caption(
             width,
             height,
             lettering.style.leading,
+            if display {
+                f64::INFINITY
+            } else {
+                caption::NOTE_TALLEST
+            },
             &lettering.joins,
             |text, size| advance(text, size, index),
         )
@@ -868,7 +873,7 @@ fn place_caption(
             .collect();
         let (width, height) = (source.right - source.left, source.bottom - source.top);
         // Turned on its side at most, so the block stays over the printed text.
-        let reach = width.max(height).max(4.0 * target);
+        let reach = width.max(height).max(6.0 * target);
         // Fewer, longer lines can pass between neighbours that a tall block meets.
         let widest = |reach: f64| {
             let mut best: Option<(caption::CaptionFit, (f64, f64))> = None;
@@ -889,7 +894,7 @@ fn place_caption(
         } else {
             // A note stands beside a face or a figure: smaller letters come
             // before lines that run over the picture next to it.
-            let beside = (width * 1.25).max(4.0 * target).min(reach);
+            let beside = (width * 1.25).max(6.0 * target).min(reach);
             match widest(beside) {
                 Some(fit) if f64::from(fit.0.size) >= target * 0.8 => fit,
                 narrow => {
@@ -968,7 +973,13 @@ fn layout_with(
         let room = share.unwrap_or(saved_room);
         let [sx, sy, sr, sb] = pixels(&item["source"], w, h)?;
         let dialogue = item["kind"] == "dialogue";
-        let style = LetteringStyle::new(&item["style"], font);
+        let mut style = LetteringStyle::new(&item["style"], font);
+        if input["language"] == "vi"
+            && item["style"]["leading"].is_null()
+            && let Some(pitch) = input["glyphMetrics"][index]["pitch"].as_f64()
+        {
+            style.leading = pitch.clamp(1.0, 2.5);
+        }
         let english_auto = english && dialogue && item["manual"] != true && style.size.is_none();
         let fitted_dialogue = english_auto
             || (input["language"] == "vi"
@@ -1480,8 +1491,29 @@ mod tests {
         assert!((14.0..=18.0).contains(&size), "{size}");
         let (x, _) = center(&position);
         assert!((x - 664.0).abs() <= 1.0, "{x}");
-        // Four characters of print is as far as it spreads.
-        assert!(position["box"]["width"].as_f64().unwrap() <= 4.0 * 18.0 + 1.0);
+        // Six characters of print is as far as it spreads, and it is no column of words.
+        let side = |key: &str| position["box"][key].as_f64().unwrap();
+        assert!(side("width") <= 6.0 * 18.0 + 1.0);
+        assert!(side("height") <= side("width"));
+    }
+
+    #[test]
+    fn vietnamese_lines_are_as_close_as_their_marks_allow() {
+        let spacing = |language: &str, leading: Value| {
+            let mut entry = in_balloon([0.0; 2], 0.2, false);
+            entry["style"]["leading"] = leading;
+            let result = layout(&json!({
+                "width": 1000, "height": 1000, "language": language, "font": "Arial",
+                "entries": [entry],
+                "glyphMetrics": [{"above": 0.57, "below": 0.5, "side": 0.0, "pitch": 1.08}]
+            }));
+            let position = &result.unwrap()["positions"][0];
+            position["leading"].as_f64().unwrap() / position["size"].as_f64().unwrap()
+        };
+        assert!((spacing("vi", Value::Null) - 1.08).abs() < 1e-9);
+        // What the user chose stays, and so do other languages.
+        assert!((spacing("vi", json!(1.5)) - 1.5).abs() < 1e-9);
+        assert!((spacing("en", Value::Null) - 1.19).abs() < 1e-9);
     }
 
     /// Dialogue without a balloon can be longer than a caption ever is.

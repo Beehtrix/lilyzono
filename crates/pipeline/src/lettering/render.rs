@@ -44,7 +44,8 @@ pub const GLYPH_BELOW_MIN: f64 = 0.5;
 pub const GLYPH_MEASURE_SIZE: f64 = 100.0;
 pub const SFX_SCALE_VI: f64 = 1.2;
 pub const SFX_SCALE_OTHER: f64 = 1.5;
-pub const AUTO_VI_LEADING: f64 = 1.31;
+/// Air between the lowest mark of one line and the highest of the next, in ems.
+const LINE_AIR: f64 = 0.05;
 pub const MASK_ALPHA_MIN: u8 = 1;
 
 /// ECMAScript `Math.min(a, b)` with exact `NaN` propagation and `-0.0` handling.
@@ -686,12 +687,18 @@ pub fn plan_layer_canvas_bounds(
 }
 
 /// Reduces per-word Canvas 100px text metrics `[width, ascent, descent, left, right]`
-/// into normalized `{ above, below, side }` bounds for balloon containment.
-pub fn reduce_glyph_metrics(samples: &[[f64; 5]]) -> [f64; 3] {
+/// into normalized `{ above, below, side }` bounds for balloon containment, and
+/// the distance between lines, `pitch`: as close as the marks of these words
+/// allow. Vietnamese capitals carry marks above and below, how far is up to
+/// the font, so one figure for all fonts is too loose for most.
+pub fn reduce_glyph_metrics(samples: &[[f64; 5]]) -> [f64; 4] {
+    let (mut top, mut bottom) = (0.0_f64, 0.0_f64);
     let mut above = GLYPH_ABOVE_MIN;
     let mut below = GLYPH_BELOW_MIN;
     let mut side = 0.0_f64;
     for &[width, ascent, descent, left, right] in samples {
+        top = js_max(top, or_zero(ascent) / GLYPH_MEASURE_SIZE);
+        bottom = js_max(bottom, or_zero(descent) / GLYPH_MEASURE_SIZE);
         above = js_max(above, or_zero(ascent) / GLYPH_MEASURE_SIZE);
         below = js_max(below, or_zero(descent) / GLYPH_MEASURE_SIZE);
         side = js_max(
@@ -699,7 +706,12 @@ pub fn reduce_glyph_metrics(samples: &[[f64; 5]]) -> [f64; 3] {
             (or_zero(right) - width) / GLYPH_MEASURE_SIZE,
         );
     }
-    [above, below, side]
+    [
+        above,
+        below,
+        side,
+        (top + bottom + LINE_AIR).clamp(1.0, 1.5),
+    ]
 }
 
 /// Scale multiplier used when probing larger single-line SFX rooms.
@@ -815,7 +827,6 @@ pub struct RenderEntryMeta<'a> {
 pub struct RenderEntryClassification {
     pub kinds: Vec<RenderEntryStyleKind>,
     pub needs_display_font: bool,
-    pub auto_vi_leading: f64,
 }
 
 /// Classifies original entries for `renderPage` into display lettering,
@@ -875,7 +886,6 @@ pub fn classify_render_entries(
     RenderEntryClassification {
         kinds,
         needs_display_font,
-        auto_vi_leading: AUTO_VI_LEADING,
     }
 }
 
@@ -1080,7 +1090,13 @@ mod tests {
         assert!(bounds.has_text_spec);
 
         let reduced = reduce_glyph_metrics(&[[30.0, 62.0, 20.0, 5.0, 34.0]]);
-        assert_eq!(reduced, [0.62, 0.5, 0.05]);
+        assert_eq!(reduced, [0.62, 0.5, 0.05, 1.0]);
+        // Marks above and below, as in WildWords2: the lines stand just clear of them.
+        let [.., pitch] = reduce_glyph_metrics(&[
+            [50.0, 57.0, -14.0, 0.0, 50.0],
+            [50.0, 25.0, 46.0, 0.0, 50.0],
+        ]);
+        assert!((pitch - 1.08).abs() < 1e-9, "{pitch}");
     }
 
     #[test]
@@ -1149,7 +1165,6 @@ mod tests {
             Some("koharu"),
         );
         assert!(res.needs_display_font);
-        assert_eq!(res.auto_vi_leading, 1.31);
         assert_eq!(
             res.kinds,
             vec![

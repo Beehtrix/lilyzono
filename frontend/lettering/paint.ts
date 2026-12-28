@@ -380,7 +380,7 @@ export function measureGlyphMetrics(
   entries: ReadonlyArray<DialogueEntry>,
   family: string,
   trimFont: boolean,
-): Array<{ above: number; below: number; side: number }> {
+): Array<{ above: number; below: number; side: number; pitch: number }> {
   context.textAlign = 'left';
   context.textBaseline = 'middle';
   return entries.map(entry => {
@@ -399,8 +399,8 @@ export function measureGlyphMetrics(
         buf[i * 5 + 4] = metrics.actualBoundingBoxRight ?? Number.NaN;
       }
     }
-    const [above, below, side] = wasmF64(core, core.lettering_reduce_glyph_metrics(words.length), 3);
-    return { above, below, side };
+    const [above, below, side, pitch] = wasmF64(core, core.lettering_reduce_glyph_metrics(words.length), 4);
+    return { above, below, side, pitch };
   });
 }
 
