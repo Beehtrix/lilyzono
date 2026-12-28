@@ -76,7 +76,6 @@ test('developer navigation has no broken local documentation links', () => {
   for (const document of [
     'README.md',
     'README.vi.md',
-    'README.fr.md',
     'CONTRIBUTING.md',
     'NOTICE.md',
     'docs/README.md',

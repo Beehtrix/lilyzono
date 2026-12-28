@@ -1,4 +1,4 @@
-<p align="center"><a href="README.vi.md">Tiếng Việt</a> · <b>English</b> · <a href="README.fr.md">Français</a></p>
+<p align="center"><a href="README.vi.md">Tiếng Việt</a> · <b>English</b></p>
 
 <h1 align="center">Lilyzono</h1>
 
