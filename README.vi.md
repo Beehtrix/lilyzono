@@ -217,3 +217,14 @@ Lilyzono có được là nhờ công sức của nhiều người, trước h�
 Mã do Lilyzono viết phát hành theo [Apache License 2.0](LICENSE). Mã, model, font và nhãn hiệu của bên thứ ba giữ điều khoản riêng: xem [NOTICE.md](NOTICE.md) và [site/licenses](site/licenses/). Dự án độc lập, không do NVIDIA hay nhà xuất bản nào bảo trợ. Chỉ xử lý tác phẩm bạn có quyền sử dụng.
 
 Bản chạy trong trình duyệt ở [lilyzono.pages.dev](https://lilyzono.pages.dev/) không được phát triển trong repo này.
+
+## Người đóng góp
+
+Cảm ơn những người đã góp mã cho Lilyzono:
+
+<p>
+<a href="https://github.com/surinatheworld"><img src="https://avatars.githubusercontent.com/u/97045168?s=128&amp;v=4" width="64" height="64" alt="surinatheworld" title="surinatheworld"></a>
+<a href="https://github.com/sapeya-dev"><img src="https://avatars.githubusercontent.com/u/371130022?s=128&amp;v=4" width="64" height="64" alt="sapeya-dev" title="sapeya-dev"></a>
+<a href="https://github.com/vishalhabib99"><img src="https://avatars.githubusercontent.com/u/265632417?s=128&amp;v=4" width="64" height="64" alt="vishalhabib99" title="vishalhabib99"></a>
+<a href="https://github.com/jay23606"><img src="https://avatars.githubusercontent.com/u/4602056?s=128&amp;v=4" width="64" height="64" alt="jay23606" title="jay23606"></a>
+</p>
