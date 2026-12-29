@@ -1,5 +1,9 @@
 # Release history
 
+## Unreleased
+
+- **Tables in a Word translation stay on their page.** With a table under each page heading, all lines used to load onto the last page.
+
 ## [v0.16.0](https://github.com/lilyzono-world/lilyzono/tree/v0.16.0) — Lettering edited in the Dialogue tab
 
 - Style bar at the top of the Dialogue tab, with Hide text
