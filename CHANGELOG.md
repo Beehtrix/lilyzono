@@ -1,6 +1,6 @@
 # Release history
 
-## Unreleased
+## [v0.16.0](https://github.com/lilyzono-world/lilyzono/tree/v0.16.0) — Lettering edited in the Dialogue tab
 
 - **A click beside the page clears the selection** in Studio. The boxes go away with it; click a balloon to select it again, or press `H` for all boxes.
 - **Undo and Redo are on the tool bar on the left.** They do what `Ctrl+Z` and `Ctrl+Y` do: strokes with a brush or in the mask view, otherwise edits of the dialogue and its boxes. They replace the two small buttons that only showed with a brush.
