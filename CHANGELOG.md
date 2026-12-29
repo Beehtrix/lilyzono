@@ -1,5 +1,12 @@
 # Release history
 
+## Unreleased
+
+- **A click beside the page clears the selection** in Studio. The boxes go away with it; click a balloon to select it again, or press `H` for all boxes.
+- **Undo and Redo are on the tool bar on the left.** They do what `Ctrl+Z` and `Ctrl+Y` do: strokes with a brush or in the mask view, otherwise edits of the dialogue and its boxes. They replace the two small buttons that only showed with a brush.
+- **The style bar is at the top of the Dialogue tab** and stays there while the lines scroll. It no longer floats over the page.
+- **Hide text**, the crossed-out eye, is in the style bar. A hidden line stays in the **Dialogue** tab, marked as hidden, with a **Show text** button of its own.
+
 ## [v0.15.0](https://github.com/lilyzono-world/lilyzono/tree/v0.15.0) — Comics in English, and a source language that finds itself
 
 - **English can be translated**, in Studio and the Companion, into Vietnamese and the other languages of the translator. The small model that reads it comes with the app. On 15 pages lettered in English for this test, 91 of 92 lines were found and 73 read without a mistake; most others differ in a capital, a space or a dot. Google Translate, ChatGPT, API keys and Index-Translate take English, and Hy-MT3 does when translating into Vietnamese; JVR reads only Japanese.

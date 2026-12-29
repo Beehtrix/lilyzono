@@ -117,14 +117,16 @@ export interface PageEditorHandle {
   readonly hasMask: boolean;
   readonly canUndoMask: boolean;
   readonly canRedoMask: boolean;
-  readonly canUndoPaint: boolean;
-  readonly canRedoPaint: boolean;
   readonly canUndoClean: boolean;
   refresh(): Promise<void>;
   selectTool(next: PageTool, settings?: { size(): number; color(): number; setColor?: (hex: string) => void }): Promise<void>;
   setViewMode(next: PageViewMode): Promise<void>;
   setBoxesVisible(visible: boolean): void;
-  action(name: 'undo' | 'redo' | 'remove'): boolean;
+  /** Undoes or redoes a brush or mask stroke while its tool or view is open, and otherwise an edit of the lines. */
+  travel(name: 'undo' | 'redo'): boolean;
+  canTravel(name: 'undo' | 'redo'): boolean;
+  /** Selects no line, leaves the box tool and hides the boxes. False when none of them was on screen. */
+  deselect(): boolean;
   toggleCompare(): boolean;
   /** Show the original for as long as a key is held, without leaving the current view or tool. */
   peekOriginal(on: boolean): void;
@@ -140,8 +142,6 @@ export interface PageEditorHandle {
   erodeMask(radius?: number): Promise<boolean>;
   undoMask(): boolean;
   redoMask(): boolean;
-  undoPaint(): boolean;
-  redoPaint(): boolean;
   undoCleanLayer(): Promise<boolean>;
   clearMask(): void;
   applyMaskInpaint(): Promise<void>;
@@ -919,7 +919,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
       choose: (idx, focus) => panel.choose(idx, focus, false),
       change: panel.changeRoom,
       add: panel.add,
-      action: panel.action,
+      action: name => void (name === 'remove' ? panel.action(name) : travel(name)),
       onMode(enabled) {
         if (enabled) {
           paint.mode(undefined);
@@ -972,6 +972,15 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
     let peeking = false;
     const paint = setupPagePaint(image, editor.frame, page.image, notify, saveChanges, () => emitViewChange());
     const mask = setupMaskEditor(image, editor.frame, page.image, notify, () => emitViewChange(), saveChanges);
+    /** The strokes that undo or redo would take next, if it is their turn. */
+    function strokes(name: 'undo' | 'redo'): Pick<typeof paint, 'undo' | 'redo'> | undefined {
+      const painting = tool === 'brush' || tool === 'erase' || tool === 'clone';
+      return [viewMode === 'mask' && mask, painting && paint].find(layer =>
+        layer && (name === 'undo' ? layer.canUndo : layer.canRedo)) || undefined;
+    }
+    function travel(name: 'undo' | 'redo'): boolean {
+      return strokes(name)?.[name]() ?? panel.action(name);
+    }
     const cleanHistory: Array<{ clean: Blob | null; baseClean?: Blob | null; scene?: PageState['scene'] }> = [];
     if (!page.entries.length) {
       notify(
@@ -1030,7 +1039,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
         };
       },
       captureSeriesStyle() {
-        return captureSeriesStyle(panel.font, panel.entries[panel.selected]?.style);
+        return captureSeriesStyle(panel.font, (panel.entries[panel.selected] ?? panel.entries[0])?.style);
       },
       applySeriesStyle(preset) {
         // The normal inspector commit retains undo history and schedules preview/draft updates.
@@ -1057,17 +1066,22 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
       get canRedoMask() {
         return mask.canRedo;
       },
-      get canUndoPaint() {
-        return paint.canUndo;
-      },
-      get canRedoPaint() {
-        return paint.canRedo;
-      },
       get canUndoClean() {
         return cleanHistory.length > 0;
       },
       refresh: () => paint.refresh().catch(error => notify(error instanceof Error ? error.message : String(error), true)),
-      action: name => panel.action(name),
+      travel,
+      canTravel: name => Boolean(strokes(name)) || (name === 'undo' ? panel.canUndo : panel.canRedo),
+      deselect() {
+        if (tool && tool !== 'room') return false;
+        const shown = tool === 'room' || editor.boxesVisible;
+        editor.closeInlineEditor();
+        editor.deactivate();
+        panel.choose(-1, false, false);
+        editor.setBoxesVisible(false);
+        if (tool) useTool(undefined);
+        return shown;
+      },
       toggleCompare() {
         const nextRaw = viewMode !== 'original';
         if (nextRaw) {
@@ -1110,6 +1124,8 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
         if (next === 'room') {
           mask.mode(undefined);
           if (viewMode === 'original' || viewMode === 'split' || viewMode === 'mask') applySyncView('rendered');
+          // With no line selected and the boxes hidden the tool would show nothing to edit.
+          if (panel.selected < 0) editor.setBoxesVisible(true);
           await editor.activate();
           if (!panel.entries.length) notify('Kéo trên ảnh để tạo vùng chữ.');
         } else if (next === 'mask-add' || next === 'mask-erase' || next === 'mask-rect') {
@@ -1169,12 +1185,6 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
       redoMask() {
         const ok = mask.redo();
         return ok;
-      },
-      undoPaint() {
-        return paint.undo();
-      },
-      redoPaint() {
-        return paint.redo();
       },
       async undoCleanLayer() {
         const prev = cleanHistory.pop();

@@ -872,24 +872,22 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
       return { box, size, x: handle.left + handle.width / 2, y: handle.top + handle.height / 2,
         dx: image.width * box[2] * 0.25 / 100, dy: image.height * box[3] * 0.1 / 100 };
     })()`);
-    // The style bar leaves the corners of the box free, in a short window too.
-    for (const height of [380, undefined]) {
-      await (height
-        ? cdp.send('Emulation.setDeviceMetricsOverride', { width: 780, height, deviceScaleFactor: 1, mobile: false })
-        : cdp.send('Emulation.clearDeviceMetricsOverride'));
-      await new Promise(resolve => setTimeout(resolve, 300));
-      const corners = await cdp.evaluate(`(() => {
-        const view = document.querySelector('.canvas-surface').getBoundingClientRect();
-        const seen = [...${frameQuery}.querySelectorAll('.lettering-handle')].map(handle => {
-          const r = handle.getBoundingClientRect();
-          return { corner: handle.dataset.corner, x: r.left + r.width / 2, y: r.top + r.height / 2 };
-        }).filter(({ x, y }) => x > view.left && x < view.right && y > view.top && y < view.bottom);
-        return { bar: document.querySelector('.text-style-bar').offsetHeight, seen: seen.length,
-          hidden: seen.filter(({ x, y }) => document.elementFromPoint(x, y)?.closest('.text-style-bar')).map(c => c.corner) };
-      })()`);
-      assert.ok(corners.bar > 0 && corners.seen === 4, `The style bar and all corners show (${JSON.stringify(corners)})`);
-      assert.deepEqual(corners.hidden, [], `The style bar covers no corner (${JSON.stringify(corners)})`);
-    }
+    // The style bar heads the Dialogue tab and stays in view while the lines scroll.
+    const barAt = await cdp.evaluate(`(() => {
+      const bar = document.querySelector('#dock-edit-panel .text-style-bar');
+      const view = document.querySelector('.inspector-body');
+      const spacer = document.createElement('div');
+      spacer.style.height = '3000px';
+      bar.parentElement.append(spacer);
+      const from = bar.getBoundingClientRect().top;
+      view.scrollTop = 900;
+      const { top, height } = bar.getBoundingClientRect();
+      const seen = { first: from >= view.getBoundingClientRect().top, scrolled: view.scrollTop, gap: Math.round(top - view.getBoundingClientRect().top), height };
+      spacer.remove();
+      view.scrollTop = 0;
+      return seen;
+    })()`);
+    assert.ok(barAt.first && barAt.height > 0 && barAt.scrolled === 900 && barAt.gap === 0, `The style bar stays at the top of the tab (${JSON.stringify(barAt)})`);
     const resizeFrom = async (before, modifiers) => {
       const dragEvent = (type, x, y, button, buttons) => cdp.send('Input.dispatchMouseEvent', { type, x, y, button, buttons, modifiers, clickCount: 1 });
       await dragEvent('mousePressed', before.x, before.y, 'left', 1);
@@ -916,6 +914,41 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
     assert.deepEqual(locked.box.slice(0, 2), beforeResize.box.slice(0, 2), 'opposite corner remains anchored');
     await undoResize();
     console.log(`✓ Studio corner resize scales text; Shift preserves ratio (scales ${scaleX}, ${scaleY}); one undo restores both.`);
+
+    // 5a. The rail undoes and redoes the same steps as the keys, and a click beside the page clears the selection.
+    const railStep = async (name, size) => {
+      assert.equal(await cdp.evaluate(`document.getElementById('canvas-${name}').disabled`), false, `${name} is enabled`);
+      await cdp.evaluate(`document.getElementById('canvas-${name}').click()`);
+      await waitFor(async () => (await measureResize()).size === size, `${name} on the rail`);
+    };
+    const resized = (await resizeFrom(await measureResize(), 0)).size;
+    await railStep('undo', 40);
+    await railStep('redo', resized);
+    assert.equal(await cdp.evaluate(`document.getElementById('canvas-redo').disabled`), true, 'nothing is left to redo');
+    await railStep('undo', 40);
+    const selection = () => cdp.evaluate(`(() => {
+      const frame = document.querySelector('#local-typeset-results .lettering-frame');
+      return { tool: frame.classList.contains('editing'), boxes: frame.classList.contains('show-boxes'),
+        outline: !frame.querySelector('.lettering-outline').hidden, bar: !document.querySelector('.text-style-bar').inert };
+    })()`);
+    const beside = await cdp.evaluate(`(() => {
+      const view = document.querySelector('.canvas-surface').getBoundingClientRect();
+      const page = document.querySelector('#local-typeset-results .lettering-frame').getBoundingClientRect();
+      for (let y = view.top + 20; y < view.bottom - 20; y += 10) for (let x = view.right - 25; x > page.right + 4; x -= 5) {
+        if (document.elementFromPoint(x, y)?.closest('.canvas-surface')) return { x, y };
+      }
+    })()`);
+    const pressAt = (type, { x, y }) => cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+    assert.deepEqual({ ...(await selection()), boxes: true }, { tool: true, boxes: true, outline: true, bar: true });
+    await pressAt('mousePressed', beside);
+    await pressAt('mouseReleased', beside);
+    assert.deepEqual(await selection(), { tool: false, boxes: false, outline: false, bar: false }, 'a click beside the page leaves nothing selected');
+    await cdp.evaluate(`document.querySelector('#canvas-toolrail [data-page-tool="room"]').click()`);
+    await waitFor(async () => (await selection()).tool, 'box tool after clearing');
+    assert.deepEqual(await selection(), { tool: true, boxes: true, outline: false, bar: false }, 'the box tool shows the boxes again');
+    await cdp.evaluate(`document.querySelector('.dialogue-list .dialogue-number').click()`);
+    await waitFor(async () => (await selection()).bar, 'line selected again');
+    console.log('✓ Undo and redo on the rail; a click beside the page clears the selection and the boxes.');
 
     // 5b. Verify Koharu-style Mask Layer, Cleanup Strategy selector, Style Presets & Auto size reset
     const koharuStudio = await cdp.evaluate(`(async () => {
@@ -1240,8 +1273,8 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
 
       // Clone Stamp (S) + visual Paint Undo/Redo toolbar buttons
       const cloneBtn = document.querySelector('#canvas-toolrail button[data-page-tool="clone"]');
-      const paintUndoBtn = document.getElementById('paint-undo');
-      const paintRedoBtn = document.getElementById('paint-redo');
+      const paintUndoBtn = document.getElementById('canvas-undo');
+      const paintRedoBtn = document.getElementById('canvas-redo');
       cloneBtn.click();
       // The previous paint layer is decoded asynchronously before Clone can
       // accept the source point. A fixed delay can send the stroke too early.

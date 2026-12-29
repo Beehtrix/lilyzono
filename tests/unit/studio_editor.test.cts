@@ -784,6 +784,31 @@ test('Koharu Studio room-editor & dialogue-inspector: visible boxes, hover sync,
   inspector.toggleVisibility(0);
   assert.equal(inspector.entries[0].visible, true);
   assert.ok(changes >= 3);
+
+  // The style bar hides the line, and its row in the list shows it again.
+  const [hide] = findAll(inspector.styleBar, n => n.dataset?.action === 'typography_visibility');
+  const [show] = findAll(inspector.wrapper, n => n.dataset?.action === 'dialogue_show');
+  assert.equal(show.hidden, true);
+  hide.dispatch('click');
+  assert.equal(inspector.entries[0].visible, false);
+  assert.deepEqual([show.hidden, hide.getAttribute('aria-pressed')], [false, 'true']);
+  show.dispatch('click');
+  assert.equal(inspector.entries[0].visible, true);
+  assert.deepEqual([show.hidden, hide.getAttribute('aria-pressed')], [true, 'false']);
+
+  // With no line selected, undo and redo change the line and leave it so.
+  assert.deepEqual([inspector.canUndo, inspector.canRedo], [true, false]);
+  inspector.choose(-1, false, false);
+  assert.equal(inspector.selected, -1);
+  assert.equal(inspector.action('remove'), false, 'there is nothing to remove');
+  assert.equal(inspector.action('undo'), true);
+  assert.equal(inspector.entries[0].visible, false);
+  assert.deepEqual([inspector.selected, inspector.canRedo], [-1, true]);
+  // A line selected in between stays selected.
+  inspector.choose(0);
+  assert.equal(inspector.action('redo'), true);
+  assert.equal(inspector.entries[0].visible, true);
+  assert.equal(inspector.selected, 0);
 });
 
 for (const [button, stage] of [['translate-submit-btn', 'full'], ['detect-submit-btn', 'detect'], ['clean-submit-btn', 'cleanup'], ['submit-btn', 'typeset']]) {
@@ -1241,8 +1266,8 @@ for (const manualFirst of [true, false]) {
     assert.equal(getManual(), manual, 'setting changes leave the manually edited page open');
     await auto();
     assert.equal((await app.uploadTypeset.exportPages())[0].sourceLang, 'ko');
-    assert.equal(manual.action('undo'), true);
-    assert.equal(manual.action('redo'), true);
+    assert.equal(manual.travel('undo'), true);
+    assert.equal(manual.travel('redo'), true);
     await click('png');
     assert.deepEqual(savedNames(saver), ['001-one.png', '002-two.png', '003-unopened.png']);
     await get('local-download-text').click();
@@ -1428,8 +1453,8 @@ test('All protects hand edits on stale automatic pages', async () => {
     get('source-lang').value = get('source-lang').value === 'ko' ? 'zh' : 'ko';
   }
   assert.equal(edited.dialogueEntries[0].translation, 'Keep my edit');
-  assert.equal(edited.action('undo'), true);
-  assert.equal(edited.action('redo'), true);
+  assert.equal(edited.travel('undo'), true);
+  assert.equal(edited.travel('redo'), true);
   await app.runEditorProcess({ stage: 'full', pageIndices: [0] });
   assert.notEqual(editorAt(0), edited, 'an explicit page action can replace the old result');
 });

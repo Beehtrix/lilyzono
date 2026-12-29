@@ -36,7 +36,7 @@ const FREE = [
  */
 const AUTO = [
   '#translate-submit-btn, #local-typeset-exports button, #local-download-text, #export-ocr-project, [data-compare-save]',
-  '#local-typeset-results *, #dock-edit-panel *, .text-style-bar *, #canvas-mask-bar *, #canvas-toolrail *, #layer-dialog *',
+  '#local-typeset-results *, #dock-edit-panel *, #canvas-mask-bar *, #canvas-toolrail *, #layer-dialog *',
   '#studio-find-panel *, #studio-quality-panel *, #studio-names-panel *, #studio-memory-panel *',
   '#studio-batch-open, #studio-batch-close, #studio-batch-start, #studio-batch-stop, #studio-batch-retry, #studio-batch-save',
   '#studio-library-back, #studio-library-search, #studio-library-filter, #studio-library-sort, .studio-library-series, .studio-library-open, #studio-library-pick',

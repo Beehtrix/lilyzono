@@ -78,7 +78,9 @@ In a later chapter, open **Past lines** and choose the series again. Every line 
 ## Adjust a page
 
 - **Dialogue** lists the source text and the translation of every balloon. The numbers match the boxes on the page. Double-click a balloon to edit it in place.
-- **The style bar** under the selected box changes font, size, colours, outline, alignment and spacing. Drag a box to move it, or its corner to resize it together with its text.
+- **The style bar** at the top of the **Dialogue** tab changes the selected line: font, size, colours, outline, alignment and spacing. Drag a box to move it, or its corner to resize it together with its text. The crossed-out eye in the bar hides the text of the box; **Show text** at the line in the list below brings it back.
+- **Click beside the page** to clear the selection. The boxes go away with it, and the style bar waits for the next line. Click a balloon to select it again, or press `H` to show all boxes.
+- **Undo** and **Redo** are at the end of the tools on the left, and on `Ctrl+Z` and `Ctrl+Y`. With a brush or in the mask view they take back strokes, otherwise edits of the dialogue and its boxes.
 - **Edit text boxes** changes the area the letters may fill. **Brush** paints on a layer of its own, and **Eraser** removes only that paint.
 - **Mask** (key `5`) shows what **Clean text** removes. Paint or erase the mask, then clean the page again.
 - **Compare** (key `4`) shows the original left of a divider and the result right of it. Drag the divider, or move it with `←` and `→` (`Shift` for bigger steps). On a zoomed page it stays within the view while you scroll. `Escape`, an edit or another page ends it. Hold `O` to see the original for a moment in any view.

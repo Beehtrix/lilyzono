@@ -72,11 +72,13 @@
       <button type="button" data-page-tool="mask-add" aria-label="Cọ tô Mask (M)" aria-pressed="false" title="Cọ tô Mask xóa chữ (M)" data-i18n-title="studio.toolMaskTitle" data-i18n-aria="studio.toolMaskAria"><span class="tool-glyph tool-mask-add" aria-hidden="true"></span></button>
       <button type="button" data-page-tool="mask-erase" aria-label="Tẩy nét Mask (X)" aria-pressed="false" title="Tẩy nét Mask (X)" data-i18n-title="studio.toolMaskEraseTitle" data-i18n-aria="studio.toolMaskEraseAria"><span class="tool-glyph tool-mask-erase" aria-hidden="true"></span></button>
       <button type="button" data-page-tool="mask-rect" aria-label="Kéo khung vuông tô Mask (K)" aria-pressed="false" title="Kéo khung vuông tô Mask (K)" data-i18n-title="studio.toolMaskRectTitle" data-i18n-aria="studio.toolMaskRectAria"><span class="tool-glyph tool-mask-rect" aria-hidden="true"></span></button>
+      <div class="canvas-history-tools">
+        <button type="button" id="canvas-undo" disabled title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác (Ctrl+Z)" data-i18n-title="studio.undoTitle" data-i18n-aria="studio.undoTitle"><svg class="tool-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg></button>
+        <button type="button" id="canvas-redo" disabled title="Làm lại (Ctrl+Y)" aria-label="Làm lại (Ctrl+Y)" data-i18n-title="studio.redoTitle" data-i18n-aria="studio.redoTitle"><svg class="tool-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" /></svg></button>
+      </div>
       <div id="canvas-brush-options" class="canvas-brush-options" hidden>
         <input id="canvas-brush-color" type="color" value="#ffffff" aria-label="Màu cọ" data-i18n-aria title="Màu cọ" data-i18n-title />
         <input id="canvas-brush-size" type="number" min="1" max="256" value="24" aria-label="Cỡ cọ (px)" data-i18n-aria title="Cỡ cọ (px)" data-i18n-title />
-        <button type="button" id="paint-undo" class="paint-history-btn" hidden disabled title="Hoàn tác nét cọ (Ctrl+Z)" aria-label="Hoàn tác nét cọ" data-i18n-aria data-i18n-title="studio.paintUndo">↶</button>
-        <button type="button" id="paint-redo" class="paint-history-btn" hidden disabled title="Làm lại nét cọ (Ctrl+Y)" aria-label="Làm lại nét cọ" data-i18n-aria data-i18n-title="studio.paintRedo">↷</button>
       </div>
       <div class="canvas-zoom-tools">
         <button type="button" id="canvas-zoom-in" aria-label="Phóng to" data-i18n-aria title="Phóng to (Alt + lăn chuột)" data-i18n-title>+</button>

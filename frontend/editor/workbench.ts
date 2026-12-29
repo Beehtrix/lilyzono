@@ -4,7 +4,6 @@ import { type CompareLayout } from './compare-picture.js';
 import { getPageEditor, type PageEditorHandle, type PageViewMode } from './session.js';
 import { setStatus } from '../status.js';
 import { byId, maybeById } from '../types/dom.js';
-import { barPlace } from './bar-place.js';
 import { setupCanvasToolbar } from './canvas-toolbar.js';
 import { renderStudioLayers } from './studio-layers.js';
 
@@ -73,8 +72,8 @@ export function setupWorkbench(
   const maskErodeBtn = maybeById<HTMLButtonElement>('mask-erode');
   const maskUndoBtn = maybeById<HTMLButtonElement>('mask-undo');
   const maskRedoBtn = maybeById<HTMLButtonElement>('mask-redo');
-  const paintUndoBtn = maybeById<HTMLButtonElement>('paint-undo');
-  const paintRedoBtn = maybeById<HTMLButtonElement>('paint-redo');
+  const undoBtn = maybeById<HTMLButtonElement>('canvas-undo');
+  const redoBtn = maybeById<HTMLButtonElement>('canvas-redo');
   const maskClearBtn = maybeById<HTMLButtonElement>('mask-clear');
   const maskOpacityInput = maybeById<HTMLInputElement>('mask-opacity');
   const maskUndoCleanBtn = maybeById<HTMLButtonElement>('mask-undo-clean');
@@ -94,8 +93,6 @@ export function setupWorkbench(
   let visiblePanel = defaultTab();
   let editedArticle: HTMLElement | undefined;
   let docked: { layout: Element; edits: Element } | undefined;
-  const board = surface.parentElement;
-  let styleBar: HTMLElement | undefined;
   let busy = false;
   let activeProcessingIndex: number | null = null;
   let draggingIndex: number | null = null;
@@ -118,7 +115,19 @@ export function setupWorkbench(
     canvasScrollY = 0;
     syncCanvasFullscreenUi();
   });
+  /** Beside the page: not on the picture and not on a control. */
+  const besidePage = (target: EventTarget | null): boolean => !(target as HTMLElement | null)?.closest?.(
+    '.lettering-frame, .canvas-preview, .canvas-welcome, .file-selection-head, .dialogue-inspector, button, a, summary, input, select, textarea',
+  );
+  // A drag that starts on the page or moves the view may end beside the page. That is no click there.
+  let pressedBeside = false;
+  surface.addEventListener?.('pointerdown', (event: PointerEvent) => {
+    pressedBeside = !spacePan && besidePage(event.target);
+  }, true);
   surface.addEventListener?.('click', (event: MouseEvent) => {
+    if (pressedBeside && !busy && !isStudioReading() && besidePage(event.target)) {
+      if (getPageEditor(editedArticle)?.deselect()) return;
+    }
     if (!canvasFullscreen) return;
     if (getPageEditor(editedArticle)?.tool) return;
     const target = event.target as HTMLElement | null;
@@ -288,31 +297,11 @@ export function setupWorkbench(
     if (!files.length && visiblePanel === dialogueTab) openPanel(defaultTab());
   }
 
-  /** The style bar edits the selected line, so it is there while lines are being edited. */
+  /** The style bar edits the selected line. It keeps its place in the tab when there is none. */
   function syncStyleBar(): void {
     const editor = getPageEditor(editedArticle);
-    if (!styleBar || !editor) return;
-    const editingLines = editor.tool ? editor.tool === 'room' : visiblePanel === dialogueTab;
-    styleBar.hidden = editor.viewMode !== 'rendered' || !editor.entryCount || !editingLines;
-    styleBar.inert = busy;
-    const room = editor.dialogueEntries[editor.selectedDialogue]?.room;
-    if (styleBar.hidden || !room || !board) return;
-    const image = editor.image.getBoundingClientRect();
-    const frame = board.getBoundingClientRect();
-    const rail = board.querySelector('.canvas-toolrail')?.getBoundingClientRect();
-    const place = barPlace({ width: styleBar.offsetWidth, height: styleBar.offsetHeight }, {
-      left: image.left - frame.left + room.left * image.width,
-      top: image.top - frame.top + room.top * image.height,
-      right: image.left - frame.left + room.right * image.width,
-      bottom: image.top - frame.top + room.bottom * image.height,
-    }, { left: rail ? rail.right - frame.left : 0, top: 0, right: frame.width, bottom: frame.height });
-    styleBar.style.left = `${place.left}px`;
-    styleBar.style.top = `${place.top}px`;
+    if (editor) editor.styleBar.inert = busy || !editor.dialogueEntries[editor.selectedDialogue];
   }
-  // The box moves on screen when the page is scrolled or zoomed, and the bar grows when opened.
-  surface.addEventListener?.('scroll', syncStyleBar, { passive: true });
-  const styleBarSizes = globalThis.ResizeObserver && new ResizeObserver(syncStyleBar);
-  styleBarSizes?.observe(surface);
 
   function updateEdits(article: HTMLElement | undefined): void {
     const layout = article?.querySelector('.qwen-page-layout');
@@ -332,11 +321,6 @@ export function setupWorkbench(
     editedArticle = article;
     left?.endCompare();
     docked = undefined;
-    styleBarSizes?.disconnect();
-    styleBar?.remove();
-    styleBar = getPageEditor(article)?.styleBar;
-    if (styleBar) board?.append(styleBar);
-    for (const shown of [surface, styleBar, getPageEditor(article)?.image]) if (shown) styleBarSizes?.observe(shown);
     getPageEditor(article)?.refresh();
     syncEditTabVisibility(article, edits);
     if (edits && layout) {
@@ -390,8 +374,13 @@ export function setupWorkbench(
       if (maskUndoCleanBtn) maskUndoCleanBtn.disabled = busy || maskActionBusy || !canUndoClean;
       if (maskInpaintBtn) maskInpaintBtn.disabled = busy || maskActionBusy || !hasMask;
     }
-    if (paintUndoBtn) paintUndoBtn.disabled = busy || !editor?.canUndoPaint;
-    if (paintRedoBtn) paintRedoBtn.disabled = busy || !editor?.canRedoPaint;
+    syncHistory();
+  }
+
+  function syncHistory(): void {
+    const editor = getPageEditor(editedArticle);
+    if (undoBtn) undoBtn.disabled = busy || maskActionBusy || !editor?.canTravel('undo');
+    if (redoBtn) redoBtn.disabled = busy || maskActionBusy || !editor?.canTravel('redo');
   }
 
   function syncToolbar(): void {
@@ -410,6 +399,7 @@ export function setupWorkbench(
     syncEditTabVisibility(editedArticle, docked?.edits);
     syncLayers();
     syncStyleBar();
+    syncHistory();
   });
   surface.addEventListener('lilyzono:page-view', () => {
     syncDisplayBar();
@@ -514,16 +504,13 @@ export function setupWorkbench(
     getPageEditor(editedArticle)?.redoMask();
     syncDisplayBar();
   });
-  paintUndoBtn?.addEventListener('click', () => {
-    if (busy) return;
-    getPageEditor(editedArticle)?.undoPaint();
-    syncDisplayBar();
-  });
-  paintRedoBtn?.addEventListener('click', () => {
-    if (busy) return;
-    getPageEditor(editedArticle)?.redoPaint();
-    syncDisplayBar();
-  });
+  for (const [btn, name] of [[undoBtn, 'undo'], [redoBtn, 'redo']] as const) {
+    btn?.addEventListener('click', () => {
+      if (busy || maskActionBusy) return;
+      getPageEditor(editedArticle)?.travel(name);
+      syncDisplayBar();
+    });
+  }
   maskClearBtn?.addEventListener('click', () => {
     if (busy || maskActionBusy) return;
     getPageEditor(editedArticle)?.clearMask();
@@ -969,50 +956,10 @@ export function setupWorkbench(
     }
     const key = event.key.toLowerCase();
     if ((event.ctrlKey || event.metaKey) && !event.altKey) {
-      const editor = getPageEditor(editedArticle);
-      if (key === 'z' && !event.shiftKey && editor?.viewMode === 'mask' && editor.canUndoMask) {
-        if (editor.undoMask()) {
-          syncDisplayBar();
-          event.preventDefault();
-          return;
-        }
-      }
-      if (key === 'z' && !event.shiftKey && (editor?.tool === 'brush' || editor?.tool === 'erase' || editor?.tool === 'clone') && editor.canUndoPaint) {
-        if (editor.undoPaint()) {
-          syncDisplayBar();
-          event.preventDefault();
-          return;
-        }
-      }
-      if (key === 'z' && !event.shiftKey && editor?.action('undo')) {
+      const name = key === 'z' ? (event.shiftKey ? 'redo' : 'undo') : key === 'y' && !event.shiftKey ? 'redo' : undefined;
+      if (name && getPageEditor(editedArticle)?.travel(name)) {
+        syncDisplayBar();
         event.preventDefault();
-        return;
-      }
-      if (
-        ((key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey)) &&
-        editor?.viewMode === 'mask' &&
-        editor.canRedoMask
-      ) {
-        if (editor.redoMask()) {
-          syncDisplayBar();
-          event.preventDefault();
-          return;
-        }
-      }
-      if (
-        ((key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey)) &&
-        (editor?.tool === 'brush' || editor?.tool === 'erase' || editor?.tool === 'clone') &&
-        editor.canRedoPaint
-      ) {
-        if (editor.redoPaint()) {
-          syncDisplayBar();
-          event.preventDefault();
-          return;
-        }
-      }
-      if (((key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey)) && editor?.action('redo')) {
-        event.preventDefault();
-        return;
       }
       return;
     }

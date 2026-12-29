@@ -14,7 +14,7 @@
 .local-typeset .qwen-page-layout { margin-top: 16px; }
 .local-typeset .qwen-page-layout > img { border: 1px solid var(--line); }
 .local-typeset-edits { display: grid; gap: 10px; }
-.local-typeset-edits > div { display: grid; gap: 10px; }
+.local-typeset-edits > div:not(.text-style-bar) { display: grid; gap: 10px; }
 .local-typeset-edits p[lang="ja"] { margin: 0 0 4px; }
 .local-typeset-edits textarea { min-height: 48px; resize: vertical; }
 .local-typeset .qwen-page h2 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
@@ -114,7 +114,7 @@
 .dialogue-list li { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 8px; row-gap: 5px; }
 .dialogue-list li > :not(.dialogue-number) { grid-column: 2; }
 .dialogue-number {
-  grid-row: 1 / span 3;
+  grid-row: 1 / span 4;
   width: 22px;
   height: 22px;
   margin-top: 1px;
@@ -149,6 +149,8 @@
 .dialogue-list .is-selected textarea { border-color: var(--info-line); }
 .dialogue-list textarea:focus { border-color: var(--accent); }
 .dialogue-list .is-hidden textarea { opacity: .55; }
+.dialogue-list .is-hidden > :is(.dialogue-line-label, .dialogue-show) { grid-row: 1; }
+.dialogue-list .dialogue-show { justify-self: end; }
 .dialogue-tools { padding-top: 10px; border-top: 1px solid var(--line); }
 .dialogue-tools > summary { color: var(--muted); font-size: .78rem; cursor: pointer; }
 .dialogue-tools[open] > summary { margin-bottom: 10px; }
@@ -180,18 +182,28 @@
   font: 600 .68rem/1.2 var(--mono, ui-monospace, monospace);
   white-space: nowrap;
 }
-/* Text style of the selected line: two rows of controls over the bottom of the Studio canvas. */
+/* Text style of the selected line. It stays at the top of the Dialogue tab while the lines scroll under it. */
 .text-style-bar {
+  position: sticky;
+  z-index: 3;
+  top: 0;
   display: grid;
-  gap: 8px;
+  gap: 6px;
+  margin: -14px -16px 0;
   padding: 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 16px;
+  border-bottom: 1px solid var(--line-strong);
   background: var(--surface);
   color: var(--ink);
 }
-.text-style-bar[hidden], .text-style-more[hidden] { display: none; }
-.text-style-row { display: flex; flex-wrap: wrap; gap: 6px; }
+/* A narrow tab breaks the bar into more rows, which must leave room for the lines. */
+@media (max-width: 1240px) {
+  .text-style-bar { max-height: 38vh; overflow: auto; scrollbar-width: thin; }
+}
+/* A line that gets the focus comes to rest under the bar, not behind it. */
+.inspector-body:has(> .inspector-edit:not([hidden])) { scroll-padding-top: 170px; scrollbar-gutter: stable; }
+.text-style-bar[inert] > * { opacity: .45; }
+.text-style-more[hidden] { display: none; }
+.text-style-row { display: flex; flex-wrap: wrap; gap: 5px; }
 .text-style-group {
   display: inline-flex;
   align-items: center;
@@ -216,19 +228,21 @@
   font-size: .8rem;
 }
 .text-style-group select option { background: var(--surface); color: var(--ink); }
-.text-style-group.is-preset { flex: 1 1 130px; }
-.text-style-group.is-font { flex: 2 1 170px; }
+.text-style-group.is-preset { flex: 1 1 108px; }
+.text-style-group.is-font { flex: 2 1 130px; }
+.text-style-row > :last-child:not(.is-font) { margin-left: auto; }
 .text-style-group :is(.text-style-preset, .font-quick-select) { flex: 1; width: 100%; }
 .text-style-group .font-quick-select { font-size: .92rem; }
 .text-style-group .preset-icon { padding-left: 6px; color: var(--accent); font-weight: 700; }
 .text-style-number { display: inline-flex; align-items: center; }
-.text-style-number input[type="number"] { width: 54px; }
+.text-style-number input[type="number"] { width: 38px; }
+.is-leading .text-style-number input[type="number"] { width: 50px; }
 .text-style-group .number-icon { padding-left: 6px; color: var(--muted); font-size: .8rem; }
 .text-style-bar .text-style-group button {
-  min-width: 28px;
+  min-width: 26px;
   min-height: 0;
   height: 26px;
-  padding: 0 6px;
+  padding: 0 5px;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -243,7 +257,7 @@
 .size-stepper .size-auto { font-size: .72rem; }
 .text-style-toggle { position: relative; display: inline-flex; cursor: pointer; }
 .text-style-toggle > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.text-style-toggle > span { display: grid; place-items: center; min-width: 28px; height: 26px; padding: 0 5px; border-radius: 7px; font: 500 .84rem/1 var(--sans); }
+.text-style-toggle > span { display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 7px; font: 500 .84rem/1 var(--sans); }
 .text-style-toggle > input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 .text-style-toggle > .is-bold { font-weight: 800; }
 .text-style-toggle > .is-italic { font-family: Georgia, serif; font-style: italic; }
@@ -261,36 +275,17 @@
     linear-gradient(currentColor 0 0) var(--align-x, 50%) 50% / 8px 1.5px no-repeat,
     linear-gradient(currentColor 0 0) 0 100% / 14px 1.5px no-repeat;
 }
+.hide-icon { position: relative; display: block; width: 16px; height: 10px; margin: auto; border: 1.5px solid currentColor; border-radius: 50%; }
+.hide-icon::before { content: ''; position: absolute; inset: 1.5px 4.5px; border-radius: 50%; background: currentColor; }
+.hide-icon::after { content: ''; position: absolute; left: -2px; right: -2px; top: calc(50% - .75px); height: 1.5px; background: currentColor; transform: rotate(-40deg); }
 [data-align="left"] > .align-icon { --align-x: 0; }
 [data-align="right"] > .align-icon { --align-x: 100%; }
-.text-style-more { display: grid; gap: 10px; padding: 4px 4px 10px; border-bottom: 1px solid var(--line); font-size: .78rem; }
+.text-style-more { display: grid; gap: 10px; max-height: min(300px, 40vh); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 10px 4px 4px; border-top: 1px solid var(--line); font-size: .78rem; }
 .text-style-more .dialogue-typography { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 .text-style-more .field { gap: 4px; margin: 0; }
 .text-style-bar .text-style-more :is(select, input:not([type="checkbox"], [type="color"])) { min-height: 32px; padding: 3px 9px; border-radius: 9px; font-size: .8rem; }
 .text-style-bar .text-style-more input[type="color"] { width: 34px; height: 26px; min-height: 0; padding: 2px; }
 .text-style-more .btn { min-height: 32px; padding: 4px 10px; font-size: .76rem; }
-.canvas-board > .text-style-bar {
-  position: absolute;
-  z-index: 5;
-  width: min(600px, calc(100% - 2 * var(--rail-width) - 4 * var(--rail-inset)));
-  max-height: calc(100% - 20px);
-  box-shadow: 0 10px 28px var(--studio-shadow);
-}
-.canvas-board > .text-style-bar > .text-style-more { min-height: 0; max-height: 300px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.canvas-board:has(.lettering-frame.dragging) > .text-style-bar { visibility: hidden; }
-@media (max-width: 760px) {
-  .canvas-board > .text-style-bar { position: static; flex: none; width: auto; max-height: 60%; overflow: auto; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
-  .canvas-board > .text-style-bar > .text-style-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .canvas-board > .text-style-bar .text-style-group { flex: none; height: 40px; }
-  .canvas-board > .text-style-bar .text-style-group :is(button, select, .text-style-toggle > span) { height: 34px; min-width: 34px; }
-  .text-style-group.is-font { width: 180px; }
-}
-/* One row that scrolls: in a short window two or three leave no room beside the selected box. */
-@media (min-width: 761px) and (max-height: 560px) {
-  .canvas-board > .text-style-bar > .text-style-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
-  .canvas-board > .text-style-bar .text-style-group { flex: none; }
-  .text-style-group.is-font { width: 160px; }
-}
 .koharu-style-presets { display: flex; flex-wrap: wrap; gap: 6px; }
 .koharu-style-presets .koharu-preset-btn { min-height: 28px; padding: 2px 9px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: .74rem; }
 .koharu-custom-presets {

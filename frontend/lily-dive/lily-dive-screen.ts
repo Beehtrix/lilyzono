@@ -124,7 +124,7 @@ export function readDiveScreen(): DiveScreen<Control> {
 }
 
 /** What Read hides, as in the rule of studio-desk.css. Edit brings it back. */
-const NOT_IN_READ = '.header-actions, .project-tools, .page-dock, .inspector, .canvas-toolbar, .canvas-display-bar, .canvas-toolrail, .canvas-compare-bar, .canvas-footer, .text-style-bar';
+const NOT_IN_READ = '.header-actions, .project-tools, .page-dock, .inspector, .canvas-toolbar, .canvas-display-bar, .canvas-toolrail, .canvas-compare-bar, .canvas-footer';
 
 /**
  * The control itself, or what has to be pressed first to bring it up: the outermost menu or tab it

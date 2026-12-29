@@ -2,7 +2,7 @@ import { localize } from '../i18n.js';
 import { isStudioReading } from '../app-mode.js';
 import { type PageTool } from './session.js';
 import { setStatus } from '../status.js';
-import { byId, maybeById } from '../types/dom.js';
+import { byId } from '../types/dom.js';
 import { altWheelZoom, attachTouchZoom, zoomAround } from './page-zoom.js';
 
 interface CanvasToolbarBrush {
@@ -27,8 +27,6 @@ export function setupCanvasToolbar(
   const size = byId<HTMLInputElement>('canvas-brush-size');
   const color = byId<HTMLInputElement>('canvas-brush-color');
   const brushOptions = byId('canvas-brush-options');
-  const paintUndoBtn = maybeById<HTMLButtonElement>('paint-undo');
-  const paintRedoBtn = maybeById<HTMLButtonElement>('paint-redo');
   const zoomLevel = byId('canvas-zoom-level');
   const deskZoom = byId('desk-zoom-value');
   const deskSlider = byId<HTMLInputElement>('desk-zoom-slider');
@@ -58,8 +56,6 @@ export function setupCanvasToolbar(
     const isMaskTool = active === 'mask-add' || active === 'mask-erase';
     brushOptions.hidden = !isPaintTool && !isMaskTool;
     color.hidden = active !== 'brush';
-    if (paintUndoBtn) paintUndoBtn.hidden = !isPaintTool;
-    if (paintRedoBtn) paintRedoBtn.hidden = !isPaintTool;
   }
 
   for (const button of tools) {

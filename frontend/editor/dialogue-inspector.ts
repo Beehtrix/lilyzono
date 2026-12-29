@@ -324,12 +324,15 @@ export interface DialogueInspectorHandle {
   /** Font, size, colour and alignment of the selected line. */
   styleBar: HTMLDivElement;
   statusLine: HTMLParagraphElement;
+  /** Selects a line, or none with -1. */
   choose(next: number, focus?: boolean, open?: boolean): void;
   /** Selects part of a line's text, once `choose` has shown the line. */
   selectText(field: Exclude<LineField, 'unplaced'>, start: number, end: number): void;
   add(room: NormalizedBox, text?: string, unplacedIndex?: number): void;
   duplicateSelected(): boolean;
   action(name: 'remove' | 'undo' | 'redo'): boolean;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
   applyBatchStyle(style: EntryStyle, font: string): void;
   /** Changes several lines as one step. Steps with the same group on other pages are undone with it. */
   editLines(edits: ReadonlyArray<LineEdit>, label: string, group?: string): void;
@@ -349,7 +352,7 @@ export interface DialogueInspectorHandle {
   nudgeSize(delta: number): void;
   resetAutoSize(): void;
   applyPreset(presetId: string): boolean;
-  toggleVisibility(i?: number): void;
+  toggleVisibility(i: number): void;
   retranslateSelected(): void;
   readonly entries: DialogueEntry[];
   readonly unplaced: string[];
@@ -691,7 +694,7 @@ export function createDialogueInspector(
   let fillEndToggle: HTMLInputElement | undefined;
 
   const styleLabels = new Map<StyleKey, HTMLElement>();
-  // These are laid out in the two rows of the style bar, the rest in its "more" panel.
+  // These are laid out in the style bar itself, the rest in its "more" panel.
   const barKeys = new Set<StyleKey>([
     'size', 'leading', 'bold', 'italic', 'uppercase', 'fill', 'strokeFill', 'stroke', 'vertical', 'align', 'letterSpacing',
   ]);
@@ -816,6 +819,9 @@ export function createDialogueInspector(
   const moreBtn = button('⋯', 'typography_more');
   moreBtn.className = 'text-style-more-btn';
   named(moreBtn, ['dyn.inspector.advTypography', 'Kiểu chữ nâng cao']);
+  const hideBtn = button('', 'typography_visibility');
+  hideBtn.append(glyph('hide-icon'));
+  hideBtn.addEventListener('click', () => toggleVisibility(index));
   const more = element('div');
   more.className = 'text-style-more';
   const setMoreOpen = (open: boolean): void => {
@@ -826,32 +832,38 @@ export function createDialogueInspector(
   moreBtn.addEventListener('click', () => setMoreOpen(Boolean(more.hidden)));
   named(presetSelect, ['dyn.inspector.presetPrompt', 'Kiểu chữ']);
   named(fontQuickSelect, labelDefs.font);
-  const firstRow = element('div');
-  firstRow.className = 'text-style-row';
-  firstRow.append(
-    group('is-preset', glyph('preset-icon', '¶'), presetSelect),
-    group('is-font', fontQuickSelect),
-    group('size-stepper', minus, barField('size', 'text-style-number'), plus, sizeAutoBtn),
-    group('is-leading', barField('leading', 'text-style-number', glyph('number-icon', '↕'))),
-  );
-  const secondRow = element('div');
-  secondRow.className = 'text-style-row';
-  secondRow.append(
-    group('is-emphasis', toggle('bold', 'is-bold', 'B'), toggle('italic', 'is-italic', 'I'), toggle('uppercase', '', 'TT')),
-    group('is-color',
-      barField('fill', 'text-style-color is-fill', glyph('color-icon', 'T')),
-      barField('strokeFill', 'text-style-color is-outline', glyph('color-icon', 'T')),
-      barField('stroke', 'text-style-number')),
-    group('is-vertical', toggle('vertical', 'vertical-icon', 'T↓')),
-    group('is-align', ...alignButtons),
-    group('is-tracking', barField('letterSpacing', 'text-style-number', glyph('number-icon', '↔'))),
-    group('is-more', moreBtn),
-  );
+  const row = (...groups: HTMLElement[]): HTMLDivElement => {
+    const node = element('div');
+    node.className = 'text-style-row';
+    node.append(...groups);
+    return node;
+  };
+  const rows = [
+    row(group('is-preset', glyph('preset-icon', '¶'), presetSelect), group('is-font', fontQuickSelect)),
+    row(
+      group('size-stepper', minus, barField('size', 'text-style-number'), plus, sizeAutoBtn),
+      group('is-leading', barField('leading', 'text-style-number', glyph('number-icon', '↕'))),
+    ),
+    row(
+      group('is-emphasis', toggle('bold', 'is-bold', 'B'), toggle('italic', 'is-italic', 'I'), toggle('uppercase', '', 'TT')),
+      group('is-vertical', toggle('vertical', 'vertical-icon', 'T↓')),
+      group('is-align', ...alignButtons),
+      group('is-hide', hideBtn),
+    ),
+    row(
+      group('is-color',
+        barField('fill', 'text-style-color is-fill', glyph('color-icon', 'T')),
+        barField('strokeFill', 'text-style-color is-outline', glyph('color-icon', 'T')),
+        barField('stroke', 'text-style-number')),
+      group('is-tracking', barField('letterSpacing', 'text-style-number', glyph('number-icon', '↔'))),
+      group('is-more', moreBtn),
+    ),
+  ];
   const styleBar = element('div');
   styleBar.className = 'text-style-bar';
   styleBar.setAttribute('role', 'group');
   named(styleBar, ['dyn.inspector.styleBar', 'Chỉnh kiểu chữ']);
-  styleBar.append(more, firstRow, secondRow);
+  styleBar.append(...rows, more);
   styleBar.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !more.hidden) {
       event.stopPropagation();
@@ -867,6 +879,10 @@ export function createDialogueInspector(
     const align = entry?.style?.align ?? 'center';
     for (const btn of alignButtons) btn.setAttribute('aria-pressed', String(btn.dataset.align === align));
     sizeAutoBtn.setAttribute('aria-pressed', String(Boolean(entry) && entry.style?.size === undefined));
+    const hidden = entry?.visible === false;
+    hideBtn.setAttribute('aria-pressed', String(hidden));
+    hideBtn.title = hidden ? t('dyn.inspector.show', 'Hiện chữ') : t('dyn.inspector.hide', 'Ẩn chữ');
+    hideBtn.setAttribute('aria-label', hideBtn.title);
   }
   function syncStyleBarLabels(): void {
     for (const [node, [key, viLabel]] of titled) {
@@ -954,15 +970,14 @@ export function createDialogueInspector(
   const historyList = element('ol');
   const historyToggle = element('summary', t('dyn.inspector.editHistory', 'Lịch sử chỉnh sửa'));
   history.append(historyToggle, historyList);
-  // The tab is the list of lines. Page tools stay behind one closed row. Studio moves the style bar
-  // onto the canvas; the reader has no canvas bar and keeps it here.
+  // The tab is the style of the selected line over the list of lines. Page tools stay behind one closed row.
   const tools = element('details');
   tools.className = 'dialogue-tools';
   const toolsSummary = element('summary', t('dyn.inspector.tools', 'Công cụ'));
-  tools.append(toolsSummary, styleBar, toolbar, details, defaults, history);
+  tools.append(toolsSummary, toolbar, details, defaults, history);
   const pageTitle = element('h3');
   pageTitle.className = 'dialogue-page';
-  wrapper.append(pageTitle, statusLine, list, remaining, tools);
+  wrapper.append(styleBar, pageTitle, statusLine, list, remaining, tools);
 
   function syncInspectorUiLabels(): void {
     addButton.textContent = t('dyn.inspector.add', 'Thêm vùng chữ');
@@ -1054,7 +1069,12 @@ export function createDialogueInspector(
   }
 
   function restoreSnapshot(next: HistorySnapshot): void {
+    const before = index;
+    const deselected = before < 0 && state.entries.length > 0;
     ({ state, index, label: revision, group: revisionGroup } = next);
+    // Whether a line is selected is not part of a step: undoing one neither selects nor deselects.
+    if (deselected) index = -1;
+    else if (index < 0) index = Math.min(before, state.entries.length - 1);
     if (page.scene) state = { ...state, entries: identifyBlocks(state.entries.map(entry => entry.id ? entry : {
       ...entry, id: page.scene!.blocks.find(block => hasBlockGeometry(block, entry))?.id,
     })) };
@@ -1070,6 +1090,7 @@ export function createDialogueInspector(
     row: HTMLLIElement;
     pick: HTMLButtonElement;
     label: HTMLElement;
+    show: HTMLButtonElement;
     source: HTMLTextAreaElement;
     translation: HTMLTextAreaElement;
   }
@@ -1082,6 +1103,12 @@ export function createDialogueInspector(
     pick.className = 'dialogue-number';
     const label = element('small');
     label.className = 'dialogue-line-label';
+    const show = button('', 'dialogue_show');
+    show.className = 'btn btn-secondary btn-sm dialogue-show';
+    show.addEventListener('click', () => {
+      toggleVisibility(i);
+      pick.focus();
+    });
     const source = element('textarea');
     source.className = 'dialogue-source';
     source.lang = sourceLang === 'auto' ? '' : sourceLang;
@@ -1112,8 +1139,8 @@ export function createDialogueInspector(
       choose(i);
       pick.focus();
     });
-    row.append(pick, label, source, translation);
-    return { row, pick, label, source, translation };
+    row.append(pick, label, show, source, translation);
+    return { row, pick, label, show, source, translation };
   }
 
   // Rows are updated in place so that typing keeps the caret and the focus.
@@ -1127,7 +1154,7 @@ export function createDialogueInspector(
     const flags = page.ocr && sourceLang === 'ja' &&
       state.entries.some(entry => entry.kind === 'free_text') ? freeTextOcrFlags(state.entries) : [];
     for (const [i, entry] of state.entries.entries()) {
-      const { row, pick, label, source, translation } = lines[i];
+      const { row, pick, label, show, source, translation } = lines[i];
       const number = tf('dyn.inspector.boxNum', 'Vùng {num}', { num: i + 1 });
       const effect = entry.kind === 'free_text' || entry.fontRole === 'sfx';
       const review = flags[i] ? t('dyn.inspector.reviewOcr', 'Đối chiếu với ảnh trước khi dịch') : '';
@@ -1144,6 +1171,9 @@ export function createDialogueInspector(
         review,
       ].filter(Boolean).join(' · ');
       label.hidden = !label.textContent;
+      show.hidden = entry.visible !== false;
+      show.textContent = t('dyn.inspector.show', 'Hiện chữ');
+      show.setAttribute('aria-label', `${number}: ${show.textContent}`);
       source.hidden = !page.ocr && !entry.ja;
       source.placeholder = t('dyn.inspector.unreadOcr', 'Chưa đọc được chữ');
       translation.placeholder = t('dyn.inspector.translation', 'Bản dịch');
@@ -1260,6 +1290,10 @@ export function createDialogueInspector(
     const entries = state.entries.slice();
     entries[i] = { ...current, ...patch };
     commit({ ...state, entries }, index, options);
+  }
+
+  function toggleVisibility(i: number): void {
+    replace(i, { visible: state.entries[i]?.visible === false }, { label: 'Đổi hiển thị chữ' });
   }
 
   function choose(next: number, focus = false, open = true): void {
@@ -1527,13 +1561,7 @@ export function createDialogueInspector(
   shape.addEventListener('change', () =>
     replace(index, { shape: (shape.value || undefined) as TextShape | undefined }),
   );
-  visibility.addEventListener('click', () =>
-    replace(
-      index,
-      { visible: state.entries[index]?.visible === false },
-      { label: 'Đổi hiển thị chữ' },
-    ),
-  );
+  visibility.addEventListener('click', () => toggleVisibility(index));
   addButton.addEventListener('click', () => {
     add(initialBox);
     lines[index]?.translation.focus();
@@ -1630,15 +1658,7 @@ export function createDialogueInspector(
     },
     resetAutoSize,
     applyPreset,
-    toggleVisibility(targetIndex = index) {
-      const current = state.entries[targetIndex];
-      if (!current) return;
-      replace(
-        targetIndex,
-        { visible: current.visible === false },
-        { label: 'Đổi hiển thị chữ' },
-      );
-    },
+    toggleVisibility,
     retranslateSelected() {
       retranslateBubble?.click();
     },
@@ -1669,6 +1689,12 @@ export function createDialogueInspector(
     },
     get selected() {
       return index;
+    },
+    get canUndo() {
+      return past.length > 0;
+    },
+    get canRedo() {
+      return future.length > 0;
     },
     get history() {
       return {
