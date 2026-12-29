@@ -183,15 +183,22 @@ fn word_lines(doc: &Document<'_>) -> Vec<String> {
     else {
         return vec![];
     };
-    let paragraphs = body.children().filter(|&n| tag(n, WORD, "p"));
-    let cells = body
-        .children()
-        .filter(|&n| tag(n, WORD, "tbl"))
-        .flat_map(|table| table.children().filter(|&n| tag(n, WORD, "tr")))
-        .flat_map(|row| row.children().filter(|&n| tag(n, WORD, "tc")))
-        .flat_map(|cell| cell.children().filter(|&n| tag(n, WORD, "p")));
-    paragraphs
-        .chain(cells)
+    // A page heading applies to what follows it, so keep the order of the document.
+    body.children()
+        .flat_map(|block| {
+            if tag(block, WORD, "p") {
+                return vec![block];
+            }
+            if !tag(block, WORD, "tbl") {
+                return vec![];
+            }
+            block
+                .children()
+                .filter(|&n| tag(n, WORD, "tr"))
+                .flat_map(|row| row.children().filter(|&n| tag(n, WORD, "tc")))
+                .flat_map(|cell| cell.children().filter(|&n| tag(n, WORD, "p")))
+                .collect()
+        })
         .map(|paragraph| {
             let mut text = String::new();
             for run in paragraph.descendants().filter(|&node| {
@@ -431,5 +438,25 @@ mod tests {
         let result = parse("docx", zip.finish().unwrap().get_ref()).unwrap();
         assert_eq!(result[0].key, PageKey::Number(2));
         assert_eq!(result[0].lines, ["⟦cute|話⟧Một\nHai", "Ba", "Bốn"]);
+    }
+
+    #[test]
+    fn word_tables_stay_under_their_page_heading() {
+        let word = format!(
+            r#"<w:document xmlns:w="{WORD}"><w:body><w:p><w:r><w:t>Page 1</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>first page line</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>Page 2</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>second page line</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>"#
+        );
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        zip.start_file(
+            "word/document.xml",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+        zip.write_all(word.as_bytes()).unwrap();
+        let result = parse("docx", zip.finish().unwrap().get_ref()).unwrap();
+        assert_eq!(result.len(), 2);
+        assert_eq!(result[0].key, PageKey::Number(1));
+        assert_eq!(result[0].lines, ["first page line"]);
+        assert_eq!(result[1].key, PageKey::Number(2));
+        assert_eq!(result[1].lines, ["second page line"]);
     }
 }
