@@ -86,13 +86,15 @@ pub fn update_html(release: &Release, current: Version, auto: bool) -> String {
     };
     let style = r#"
 body{padding:16px 18px 14px;border-radius:0;display:flex;flex-direction:column;gap:8px}
-header{display:flex;gap:10px;align-items:center;padding-right:24px}
+header{display:flex;gap:10px;align-items:center;padding-right:24px;flex:none}
+/* Long notes scroll by themselves: the version and the buttons always show. */
+#offer-text{min-height:0;display:flex;flex-direction:column;gap:2px}#offer-text p{flex:none}
 .dot{width:10px;height:10px;border-radius:50%;flex:none;background:linear-gradient(135deg,var(--a1),var(--a2));
 box-shadow:0 0 0 4px color-mix(in srgb,var(--a1) 25%,transparent)}
 h1{font-size:15px;font-weight:600}.sub,.k{color:var(--muted);font-size:12.5px}
-ul{padding-left:18px;font-size:13px;display:grid;gap:2px;overflow:hidden}
+ul{padding-left:18px;font-size:13px;display:grid;gap:2px;overflow:auto;scrollbar-width:thin}
 li{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-footer{margin-top:auto;display:flex;gap:8px;align-items:center}
+footer{margin-top:auto;display:flex;gap:8px;align-items:center;flex:none}
 footer[hidden],[hidden]{display:none!important}
 .skip{border:0;padding:6px 4px;color:var(--muted);font-size:12.5px;margin-right:auto}
 .skip:hover{background:none;text-decoration:underline}

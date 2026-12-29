@@ -2,10 +2,19 @@
 
 ## [v0.16.0](https://github.com/lilyzono-world/lilyzono/tree/v0.16.0) — Lettering edited in the Dialogue tab
 
+- Style bar at the top of the Dialogue tab, with Hide text
+- Undo and Redo on the tool bar on the left
+- A click beside the page clears the selection
+- Check for updates in the Help menu
+
+### In detail
+
 - **A click beside the page clears the selection** in Studio. The boxes go away with it; click a balloon to select it again, or press `H` for all boxes.
 - **Undo and Redo are on the tool bar on the left.** They do what `Ctrl+Z` and `Ctrl+Y` do: strokes with a brush or in the mask view, otherwise edits of the dialogue and its boxes. They replace the two small buttons that only showed with a brush.
 - **The style bar is at the top of the Dialogue tab** and stays there while the lines scroll. It no longer floats over the page.
 - **Hide text**, the crossed-out eye, is in the style bar. A hidden line stays in the **Dialogue** tab, marked as hidden, with a **Show text** button of its own.
+- **Check for updates** is in the **Help** menu. The app asks GitHub at once instead of at the next six-hour check, and says so when there is no newer version. A version you skipped is offered again here.
+- The update notice always shows the version it offers. Long notes used to push its title out of the window.
 
 ## [v0.15.0](https://github.com/lilyzono-world/lilyzono/tree/v0.15.0) — Comics in English, and a source language that finds itself
 

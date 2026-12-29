@@ -161,7 +161,7 @@ Lần đầu mở, app hiện **Hướng dẫn** với một trang tập. Lần 
 - Bấm đúp mà không thấy gì: kiểm tra đã giải nén chưa và `Lilyzono.exe` có nằm cạnh `studio.pack` không.
 - Vẫn lỗi thì [báo lỗi](https://github.com/lilyzono-world/lilyzono/issues/new/choose), ghi phiên bản Windows và nội dung thông báo.
 
-**Cập nhật:** khi có bản mới, app hiện thông báo; bấm **Cập nhật** để app tải, kiểm tra và cài. Nếu nút là **Tải bản mới**, tải ZIP mới và giải nén đè lên thư mục cũ. Thay đổi của từng bản nằm trong [CHANGELOG.md](CHANGELOG.md).
+**Cập nhật:** khi có bản mới, app hiện thông báo; bấm **Cập nhật** để app tải, kiểm tra và cài. Muốn hỏi ngay thì chọn **Trợ giúp → Kiểm tra cập nhật**. Nếu nút là **Tải bản mới**, tải ZIP mới và giải nén đè lên thư mục cũ. Thay đổi của từng bản nằm trong [CHANGELOG.md](CHANGELOG.md).
 
 **Gỡ app:** lưu dự án và xuất ảnh trước, rồi xóa thư mục đã giải nén. Bản nháp, cài đặt và model nằm ở `%LOCALAPPDATA%\Lilyzono`; xóa cả thư mục đó nếu muốn bỏ hết.
 

@@ -161,7 +161,7 @@ On the first start the app opens its **Quick guide** with a practice page. The f
 - Nothing happens on a double-click: check that you extracted the ZIP and that `Lilyzono.exe` is next to `studio.pack`.
 - Still stuck? [Report it](https://github.com/lilyzono-world/lilyzono/issues/new/choose) with your Windows version and the message you saw.
 
-**Update:** the app shows a notice when there is a new version; press **Update** and it downloads, checks and installs it. If the button says **Download**, get the new ZIP and extract it over the old folder. [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
+**Update:** the app shows a notice when there is a new version; press **Update** and it downloads, checks and installs it. To ask at once, choose **Help → Check for updates**. If the button says **Download**, get the new ZIP and extract it over the old folder. [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
 
 **Remove:** save your projects and export your pages, then delete the extracted folder. Drafts, settings and models are in `%LOCALAPPDATA%\Lilyzono`; delete that folder too to remove everything.
 

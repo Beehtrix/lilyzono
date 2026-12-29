@@ -29,6 +29,17 @@ export function setStatus(message: string, isError = false, id = 'status-banner'
   }
 }
 
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** A short message at the bottom of the window. It stays until the next one unless a time is given. */
+export function showToast(message: string, duration?: number): void {
+  const toast = byId('lilyzono-toast');
+  clearTimeout(toastTimer);
+  toast.textContent = message;
+  toast.hidden = !message;
+  if (message && duration) toastTimer = setTimeout(() => { toast.hidden = true; }, duration);
+}
+
 export function setStatusProgress(completed?: number, total?: number, indeterminate = false): void {
   const track = maybeById('status-progress');
   const fill = maybeById('status-progress-bar');

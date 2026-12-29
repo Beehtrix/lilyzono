@@ -96,6 +96,7 @@ mod desktop {
         follow::{self, Follower, News},
         install,
         overlay::{Change, Overlay},
+        route,
         state::{Placement, State},
         studio::{self, Studio},
         update::{self, Release, Version},
@@ -141,7 +142,7 @@ mod desktop {
     const REVEAL_TIMEOUT: Duration = Duration::from_secs(25);
     const FIRST_UPDATE_CHECK: Duration = Duration::from_secs(6);
     const UPDATE_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
-    const NOTICE_SIZE: (f64, f64) = (420.0, 248.0);
+    const NOTICE_SIZE: (f64, f64) = (420.0, 340.0);
     /// Passed to the new version after an update, so it waits for this
     /// process to close before opening the shared WebView2 profile.
     const AFTER_UPDATE: &str = "--after-update=";
@@ -153,6 +154,8 @@ mod desktop {
         Title(String),
         Splash(String),
         UpdateFound(Release),
+        /// The person pressed "Check for updates" and this version is newer.
+        UpdateAsked(Release),
         Notice(String),
         UpdateProgress(u8),
         UpdateInstalling,
@@ -394,6 +397,19 @@ mod desktop {
         });
     }
 
+    /// "Check for updates" in Studio's Help menu.
+    fn check_now(method: &str, path: &str, proxy: &EventLoopProxy<UserEvent>) -> route::Reply {
+        if (method, path) != ("POST", "/check") {
+            return Err((404, "Not found".into()));
+        }
+        let release = update::fetch_latest().map_err(|error| (502, error.to_string()))?;
+        let report = update::report(&release, Version::current());
+        if report["newer"] == true {
+            let _ = proxy.send_event(UserEvent::UpdateAsked(release));
+        }
+        Ok(route::Answer::Json(report))
+    }
+
     pub fn run() -> Result<(), Box<dyn Error>> {
         stay_fast();
         wait_for_previous();
@@ -525,6 +541,15 @@ mod desktop {
                 library::SCHEME.into(),
                 move |_, request, responder| library::serve(&shelf, request, responder),
             )
+            .with_asynchronous_custom_protocol(update::SCHEME.into(), {
+                let proxy = proxy.clone();
+                move |_, request, responder| {
+                    let proxy = proxy.clone();
+                    route::serve(request, responder, move |method, path, _, _| {
+                        check_now(method, path, &proxy)
+                    });
+                }
+            })
             .with_asynchronous_custom_protocol(follow::SCHEME.into(), {
                 let follower = Arc::clone(&follower);
                 move |_, request, responder| follow::serve(&follower, request, responder)
@@ -682,6 +707,14 @@ mod desktop {
                         return;
                     };
                     if notice.is_some() || announced == Some(release.version) {
+                        return;
+                    }
+                    announced = Some(release.version);
+                    notice = show_notice(target, &window, release, proxy.clone()).ok();
+                }
+                Event::UserEvent(UserEvent::UpdateAsked(release)) => {
+                    if let Some(shown) = &notice {
+                        shown.window.set_focus();
                         return;
                     }
                     announced = Some(release.version);

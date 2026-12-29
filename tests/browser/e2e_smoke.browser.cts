@@ -2060,6 +2060,20 @@ const { bundleFrontend } = require('../helpers/bundle-frontend.cts');
       [...help.querySelectorAll('button')].find(button => button.textContent === 'Hướng dẫn')?.click();
       return !card.hidden && document.querySelectorAll('#file-list .page-select').length === 4;
     })()`), 'Studio Help opens the guide without touching the active project');
+    // The app answers at this address; here its two answers are played back.
+    await cdp.evaluate(`(() => {
+      const real = window.fetch;
+      window.updateAnswers = [Response.json({ current: '0.1.0', latest: '0.1.0', newer: false }), new Response('no network', { status: 502 })];
+      window.fetch = (url, options) => String(url) === 'https://lilyzono-update.localhost/check' ? Promise.resolve(window.updateAnswers.shift()) : real(url, options);
+    })()`);
+    for (const answer of ['Bạn đang dùng bản mới nhất (v0.1.0).', 'Không kiểm tra được bản mới: no network']) {
+      await cdp.evaluate(`(() => {
+        const help = [...document.querySelectorAll('#desk-menus details')].at(-1);
+        help.querySelector('summary').click();
+        [...help.querySelectorAll('button')].find(button => button.textContent === 'Kiểm tra cập nhật').click();
+      })()`);
+      await waitFor(() => cdp.evaluate(`!document.querySelector('#lilyzono-toast').hidden && document.querySelector('#lilyzono-toast').textContent === ${JSON.stringify(answer)}`), answer);
+    }
     await require('./onboarding.browser.cts').practiceBesideProject(cdp, 4);
 
     // The same sample for someone who reads English, in a tab of its own: nothing

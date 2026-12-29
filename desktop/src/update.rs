@@ -6,6 +6,8 @@ use std::cmp::Ordering;
 
 pub const REPOSITORY: &str = "lilyzono-world/lilyzono";
 pub const LATEST_API: &str = "https://api.github.com/repos/lilyzono-world/lilyzono/releases/latest";
+/// Where Studio asks for a check (https://lilyzono-update.localhost).
+pub const SCHEME: &str = "lilyzono-update";
 pub const RELEASES_PAGE: &str = "https://github.com/lilyzono-world/lilyzono/releases";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -166,6 +168,16 @@ pub fn offer(latest: Release, current: Version, skipped: Option<Version>) -> Opt
         .then_some(latest)
 }
 
+/// The answer to "Check for updates". A version that was skipped counts here:
+/// the person is asking for it.
+pub fn report(latest: &Release, current: Version) -> serde_json::Value {
+    serde_json::json!({
+        "current": current.to_string(),
+        "latest": latest.version.to_string(),
+        "newer": latest.version > current,
+    })
+}
+
 /// TLS with the Windows certificate store. Without `root_certs` ureq accepts only
 /// a list of roots built into it, and refuses servers that Windows trusts.
 #[cfg(windows)]
@@ -296,6 +308,21 @@ mod tests {
         assert!(offer(latest.clone(), Version(0, 6, 0), None).is_none());
         assert!(offer(latest.clone(), Version(0, 4, 0), Some(Version(0, 5, 0))).is_none());
         assert!(offer(latest, Version(0, 4, 0), Some(Version(0, 4, 1))).is_some());
+    }
+
+    #[test]
+    fn a_check_on_request_tells_both_versions() {
+        let latest = parse_release(&release("v0.10.0")).unwrap();
+        for (current, newer) in [
+            (Version(0, 9, 9), true),
+            (Version(0, 10, 0), false),
+            (Version(0, 11, 0), false),
+        ] {
+            assert_eq!(
+                report(&latest, current),
+                serde_json::json!({"current": current.to_string(), "latest": "0.10.0", "newer": newer})
+            );
+        }
     }
 
     #[test]

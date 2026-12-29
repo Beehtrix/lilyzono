@@ -1,5 +1,6 @@
 import { getUiLanguage, onUiLanguageChange } from '../i18n.js';
 import { maybeById } from '../types/dom.js';
+import { checkForUpdate, checkingForUpdate } from '../update-check.js';
 import { onStudioProcessingChange } from './form.js';
 import { getWorkbenchSelection } from './workbench.js';
 
@@ -35,6 +36,7 @@ const commands: [string, string, Command[]][] = [
     ['Đổi nền sáng / tối', 'Toggle light / dark', '#theme-toggle'],
   ]],
   ['Trợ giúp', 'Help', [['Hướng dẫn', 'Quick guide', '#open-guide'], ['Phím tắt', 'Keyboard shortcuts', '#open-shortcuts'], ['Đổi ngôn ngữ', 'Switch language', '#ui-lang-toggle'],
+    ['Kiểm tra cập nhật', 'Check for updates', '@update'],
     ['Discord', 'Discord', '#join-discord'], ['Tặng sao trên GitHub', 'Star on GitHub', '@star'],
     ['Giấy phép', 'Licenses', '@licenses']]],
 ];
@@ -76,6 +78,11 @@ export function setupDeskMenus(): void {
             window.open(LINKS[selector], '_blank', 'noopener');
             return;
           }
+          if (selector === '@update') {
+            close(true);
+            void checkForUpdate();
+            return;
+          }
           if (selector === '@page') {
             close();
             canvas!.classList.toggle('desk-show-page-actions');
@@ -93,6 +100,7 @@ export function setupDeskMenus(): void {
       const refreshButtons = () => {
         for (const { b, selector } of buttons) {
           if (LINKS[selector]) continue;
+          if (selector === '@update') { b.disabled = checkingForUpdate(); continue; }
           const el = selector === '@page' ? null : target(selector);
           b.disabled = selector === '@page' ? !selectedPage() : !el || el.matches(':disabled, [hidden]');
           if (el?.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', el.getAttribute('aria-pressed')!);
