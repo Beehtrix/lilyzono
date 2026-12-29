@@ -1,7 +1,6 @@
 import { readStudioTranslationSettings, type StudioTranslationSettings } from '../editor/process.js';
 import { t } from '../i18n.js';
 import { cleanJapanesePage, readJapaneseLayout } from '../page-worker/japanese-page.js';
-import { hasSourceScript } from '../ocr/source-scripts.js';
 import type { DetectedLayoutEntry, DialogueEntry, ProgressCallback } from '../types/domain.js';
 import { LIGHT_CLEANUP } from '../cleanup/cleanup-version.js';
 import { applyGaiBang } from '../lettering/gai-bang.js';
@@ -76,7 +75,7 @@ async function processFrame(
       LIGHT_CLEANUP.detector, signal, top === undefined ? picture : undefined,
     );
     signal.throwIfAborted();
-    return { image, top, height, source: layout.filter(entry => hasSourceScript(entry.ja, sourceLang)) };
+    return { image, top, height, source: layout.filter(entry => entry.ja.trim()) };
   };
   const strip = job && await freshStrip(job.session.previous, frame);
   signal.throwIfAborted();

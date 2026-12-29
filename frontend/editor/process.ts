@@ -15,7 +15,8 @@ import {
   translateWithApiKey,
   VisionUnsupportedError,
 } from '../translation/api-key.js';
-import { isVisionCapableApiConfig } from '../translation/api-providers.js';
+import { readsPicture } from '../translation/api-providers.js';
+import { languageOfPage } from '../ocr/source-scripts.js';
 import { byId, maybeById } from '../types/dom.js';
 import {
   type ApiKeyConfig,
@@ -319,15 +320,21 @@ function batchApiProvider(settings: DeviceJob['settings'], session: TypesetSessi
   const config = settings.apiKeyConfig;
   if (!config) return undefined;
   return async (image, progress, known) => {
-    const { sourceLang, sfxMode, cleanupStrategy } = settings;
+    const { sourceLang: chosen, sfxMode, cleanupStrategy } = settings;
     const rtl = settings.readingOrder !== 'ltr';
     const cpuOnly = runsOnProcessor(cleanupStrategy);
     const detector = cleanupLayoutDetector(cleanupStrategy);
+    // Auto is settled by what was read.
+    if (chosen === 'auto' && !known?.some(region => region.ja.trim())) {
+      known = await readJapaneseLayout(image, progress, rtl, undefined, sfxMode, chosen, cpuOnly, detector);
+    }
+    await editorCore();
+    const sourceLang = languageOfPage(chosen, known ?? []);
     const options = {
       config, language: settings.target, sourceLang, instructions: settings.guide, progress,
       pages: await session.exportPages(), chapterMemory: session.getChapterMemory?.(), pageIndex: index,
     };
-    if (sourceLang !== 'ja' && isVisionCapableApiConfig(config)) {
+    if (readsPicture(sourceLang, config)) {
       const visionImage = await encodeBlobForVision(image);
       if (visionImage) {
         const detectedRegions = known ?? await detectLayout(image, rtl, false, progress, undefined, sfxMode,
@@ -340,7 +347,7 @@ function batchApiProvider(settings: DeviceJob['settings'], session: TypesetSessi
         }
       }
     }
-    const regions = known?.some(region => region.ja.trim()) ? known : await readJapaneseLayout(
+    const regions = known && (chosen === 'auto' || known.some(region => region.ja.trim())) ? known : await readJapaneseLayout(
       image, progress, rtl, undefined, sfxMode, sourceLang, cpuOnly, detector,
     );
     return {
@@ -613,7 +620,6 @@ export async function retranslateEntries(
   if (!entries.length || !entries.some(entry => entry.ja?.trim())) {
     throw new Error(t('dyn.process.noSourceRetranslate', 'Trang hoặc vùng này chưa có chữ gốc để dịch lại.'));
   }
-  const sourceLang = pages[0]?.sourceLang ?? readSourceLangFromDom();
   const mode = state.translationMode;
   if (mode === 'file') {
     throw new Error(
@@ -629,6 +635,10 @@ export async function retranslateEntries(
   const lockedTarget = mode === 'local' || mode === 'jvr' ? lockedTargetForModel(localModel) : null;
   const target = lockedTarget ?? chosenTarget(mode);
   await editorCore();
+  // A single line can leave the language open where its page does not.
+  const chosenSource = pages[0]?.sourceLang ?? readSourceLangFromDom();
+  const ownLanguage = languageOfPage(chosenSource, entries);
+  const sourceLang = ownLanguage === 'auto' ? languageOfPage(chosenSource, pages.flatMap(page => page.entries)) : ownLanguage;
   const guide = [await glossaryGuide(), extraInstruction?.trim()].filter(Boolean).join('\n');
 
   if (mode === 'free') {

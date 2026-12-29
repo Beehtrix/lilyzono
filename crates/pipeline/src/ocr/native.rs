@@ -1,5 +1,5 @@
 //! Browser `TextDetector` box filtering, reading-order sorting and region
-//! assignment for Japanese, Korean, Chinese and auto source languages.
+//! assignment for Japanese, Korean, Chinese, English and auto source languages.
 //!
 //! Moved from `frontend/ocr/native-ocr.ts`. Keeps f64 arithmetic,
 //! UTF-16 code-unit string semantics and V8's TimSort comparison order.
@@ -17,6 +17,7 @@ pub enum SourceLang {
     Ko,
     Zh,
     Auto,
+    En,
 }
 
 impl SourceLang {
@@ -26,7 +27,18 @@ impl SourceLang {
             1 => Some(Self::Ko),
             2 => Some(Self::Zh),
             3 => Some(Self::Auto),
+            4 => Some(Self::En),
             _ => None,
+        }
+    }
+
+    pub fn code(self) -> u32 {
+        match self {
+            Self::Ja => 0,
+            Self::Ko => 1,
+            Self::Zh => 2,
+            Self::Auto => 3,
+            Self::En => 4,
         }
     }
 }
@@ -63,7 +75,7 @@ fn has_hangul(units: &[u16]) -> bool {
     units.iter().copied().any(is_hangul_unit)
 }
 
-/// Matches `hasSourceScript` in `frontend/ocr/source-scripts.ts`.
+/// Whether a text has a character of the language's script.
 pub fn has_source_script(text: &[u16], source_lang: SourceLang) -> bool {
     let trimmed = js_trim_u16(text);
     if trimmed.is_empty() {
@@ -82,6 +94,7 @@ pub fn has_source_script(text: &[u16], source_lang: SourceLang) -> bool {
                 Script::Han | Script::Hiragana | Script::Katakana | Script::Hangul
             )
         }),
+        SourceLang::En => cps.any(|ch| scripts.get(ch) == Script::Latin),
         SourceLang::Ja => cps.any(|ch| {
             matches!(
                 scripts.get(ch),
@@ -185,7 +198,8 @@ pub fn assign_multilang_native_text(
                 }
             });
             let group_has_hangul = group.iter().any(|&idx| has_hangul(detected[idx].text));
-            let use_space = source_lang == SourceLang::Ko || group_has_hangul;
+            let use_space =
+                matches!(source_lang, SourceLang::Ko | SourceLang::En) || group_has_hangul;
             let mut joined = Vec::new();
             for &idx in &group {
                 let trimmed = js_trim_u16(detected[idx].text);

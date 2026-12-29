@@ -118,7 +118,8 @@ export function matchesLayoutSettings(page: LayoutSettings, current: LayoutSetti
   if (page.cleanupStrategy === FAST && current.cleanupStrategy && current.cleanupStrategy !== FAST) return false;
   return (page.readingOrder ?? 'rtl') === (current.readingOrder ?? 'rtl') &&
     (page.sfxMode ?? 'remove') === (current.sfxMode ?? 'remove') &&
-    (page.sourceLang ?? 'ja') === (current.sourceLang ?? 'ja');
+    // Auto accepts what was read before with a language chosen, so corrected text is kept.
+    (current.sourceLang === 'auto' || (page.sourceLang ?? 'ja') === (current.sourceLang ?? 'ja'));
 }
 
 export function completedStages(page: PageState, current: LayoutSettings): NonNullable<PageState['completedStages']> {

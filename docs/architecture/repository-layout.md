@@ -24,7 +24,7 @@
 | [crates/xtask](../../crates/xtask/) | Lệnh cho người phát triển: kiểm tra dung lượng tệp WASM (`wasm-budget`), đếm dòng Rust/TypeScript (`lang-report`) và gói Studio cho app Windows (`studio-pack`) |
 | [site](../../site/) | Tệp tĩnh nguồn của Studio (CSS, icon, font, giấy phép, `_headers`) |
 | `dist/` | Đầu ra build, không commit: `dist/site` (đầu vào để đóng gói `studio.pack`), `dist/app-fonts` |
-| [desktop](../../desktop/) | App Windows (Rust, tao + wry WebView2); `desktop/pages/` là script TypeScript của màn hình mở app và thông báo cập nhật; `desktop/offline/` ghim font web đi kèm Studio trong `studio.pack` |
+| [desktop](../../desktop/) | App Windows (Rust, tao + wry WebView2); `desktop/pages/` là script TypeScript của màn hình mở app và thông báo cập nhật; `desktop/offline/` ghim font web và model đọc chữ Anh đi kèm Studio trong `studio.pack` |
 | [tools](../../tools/) | Build, đóng gói và chuẩn bị phát hành |
 | [tests](../../tests/) | Unit test, test trình duyệt, helper và fixture |
 | [docs](../README.md) | Kiến trúc, hướng dẫn, nghiên cứu và tài liệu lịch sử |
@@ -45,7 +45,7 @@ Mỗi thư mục trong [frontend](../../frontend/) là một tính năng, gồm 
 | [companion](../../frontend/companion/) | Đồng hành: dịch trên cửa sổ khác và quét chương |
 | [page-worker](../../frontend/page-worker/) | Worker xử lý trọn một trang và nơi gọi nó: tìm chữ, đọc chữ, xóa chữ |
 | [detection](../../frontend/detection/) | Tìm khung thoại và chữ: HighRes, bố cục trang, chữ ngoài khung thoại |
-| [ocr](../../frontend/ocr/) | Đọc chữ: MangaOCR, chữ Trung/Hàn, chữ ngoài khung thoại, bộ đọc chữ có sẵn trong trình duyệt |
+| [ocr](../../frontend/ocr/) | Đọc chữ: MangaOCR, chữ Hàn/Trung/Anh theo từng dòng, nhận ngôn ngữ của trang, chữ ngoài khung thoại, bộ đọc chữ có sẵn trong trình duyệt |
 | [cleanup](../../frontend/cleanup/) | Xóa chữ: mask, giấy nền, vệt tốc độ, LaMa |
 | [lettering](../../frontend/lettering/) | Dàn chữ và font |
 | [translation](../../frontend/translation/) | Dịch bằng API, Google, model trên máy; tên và thuật ngữ, xưng hô, câu đã dịch của bộ truyện |

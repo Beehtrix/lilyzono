@@ -211,12 +211,6 @@ const firstReadings = (found: Readings): string[] => found.map(([alone, whole]) 
 const surestReadings = (found: Readings): OcrEvidenceRead[] =>
   found.map(([alone, whole]) => JAPANESE.test(alone.text) && alone.confidence > whole.confidence ? alone : whole);
 
-export async function recognizeRegions(
-  image: OffscreenCanvas, regions: readonly Region[], progress: ProgressCallback, cpuOnly = false,
-): Promise<string[]> {
-  return (await beginReading(image, regions, progress, cpuOnly)).texts();
-}
-
 /**
  * Has each region read from its isolated ink, if it is no dialogue, and as a whole. The app's engine is at work when
  * this returns; without it the reading is done when one of the results is asked for.
@@ -225,7 +219,11 @@ export async function beginReading(
   image: OffscreenCanvas, regions: readonly Region[], progress: ProgressCallback, cpuOnly = false,
 ): Promise<{ texts(): Promise<string[]>; surest(): Promise<OcrEvidenceRead[]> }> {
   const read = await readRegions(image, regions, progress, cpuOnly);
-  return { texts: async () => firstReadings(await read(false)), surest: async () => surestReadings(await read(true)) };
+  let both: Promise<Readings> | undefined;
+  return {
+    texts: async () => firstReadings(await (both ?? read(false))),
+    surest: async () => surestReadings(await (both ??= read(true))),
+  };
 }
 
 /** `both` asks for the second reading of an effect even when the first says something. */

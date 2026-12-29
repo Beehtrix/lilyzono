@@ -325,7 +325,11 @@ pub fn check_page_reply(req: &PageReplyRequest) -> PageReply {
                     return None;
                 }
                 let cleaned = checked_line(text, source, req.strict, false, &req.source_lang)?;
-                if cleaned == source && source.chars().any(char::is_alphabetic)
+                // A name or a cry is the same in both languages; `checked_line` has refused longer lines.
+                let untranslated = req.source_lang != "en"
+                    && cleaned == source
+                    && source.chars().any(char::is_alphabetic);
+                if untranslated
                     || !(req.strict && req.source_lang == "ja")
                         && has_jvr_repetition_defect(&cleaned, source)
                 {
@@ -389,6 +393,18 @@ static KEY_LEAK: LazyLock<Regex> = LazyLock::new(|| {
     .unwrap()
 });
 
+/// Whether a line of more than three English words came back as it was.
+fn left_in_english(text: &str, source: &str) -> bool {
+    let words = |text: &str| -> Vec<String> {
+        text.split(|ch: char| !ch.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .map(str::to_lowercase)
+            .collect()
+    };
+    let source = words(source);
+    source.len() > 3 && source == words(text)
+}
+
 fn checked_line(
     text: &str,
     ja: &str,
@@ -404,6 +420,7 @@ fn checked_line(
     };
     if text.is_empty()
         || untranslated(text)
+        || source_lang == "en" && left_in_english(text, ja)
         || (!japanese || strict) && KEY_LEAK.is_match(text)
         || !japanese && (strict || matches!(source_lang, "zh" | "auto")) && has_han(text)
     {
@@ -491,6 +508,36 @@ mod tests {
             "sourceLang": "ja", "strict": false, "repair": false, "companion": true,
         })).unwrap();
         assert_eq!(result["lines"], json!({"B001": "Come here"}));
+    }
+
+    #[test]
+    fn english_lines_have_to_be_translated_but_names_can_stay() {
+        let source = json!({ "B001": "CARROT!", "B002": "I SHOULD GO NOW." });
+        let translated = json!({ "B001": "CARROT!", "B002": "Mình phải đi rồi." });
+        let copied = json!({ "B001": "Cà Rốt!", "B002": "I should go now" });
+        assert!(
+            check(translated.clone(), source.clone(), "en", true)
+                .lines
+                .is_some()
+        );
+        assert!(
+            check(copied.clone(), source.clone(), "en", true)
+                .lines
+                .is_none()
+        );
+        let companion = |reply: Value| {
+            crate::dispatch(
+                21,
+                &json!({
+                    "source": source, "reply": reply.to_string(),
+                    "sourceLang": "en", "strict": true, "repair": false, "companion": true,
+                }),
+            )
+            .unwrap()["lines"]
+                .clone()
+        };
+        assert_eq!(companion(translated.clone()), translated);
+        assert_eq!(companion(copied), json!({ "B001": "Cà Rốt!" }));
     }
 
     #[test]

@@ -1,6 +1,7 @@
 import { env } from 'onnxruntime-web';
 import { requireOffscreen2d } from '../types/dom.js';
-import { asPixelBox, type BlockRaster, type DialogueEntry, type ImageBlock, type ImageScene, type ProgressCallback } from '../types/domain.js';
+import { asPixelBox, type BlockRaster, type DialogueEntry, type ImageBlock, type ImageScene, type OcrEvidenceRead, type ProgressCallback, type SourceLanguage } from '../types/domain.js';
+import { type PageLanguage } from '../ocr/source-scripts.js';
 import { wasmF64, wasmU8 } from '../types/wasm.js';
 import { hasBlockGeometry, blockGeometry, sceneBlock, writableEntries } from '../project/image-scene.js';
 import { editorCore, requireEditorCore } from '../core/wasm.js';
@@ -238,36 +239,60 @@ export async function paintSceneMask(input: SceneStageInput & { mask: Blob }): P
   } finally { bitmap.close(); canvas.width = canvas.height = 0; }
 }
 
-export async function recognizeSceneBlocks(input: SceneStageInput & { sourceLang?: import('../types/domain.js').SourceLanguage }, progress: ProgressCallback): Promise<Array<{ id: string; text: string }>> {
+/** The original scan as this region is read: the letters of the others are blanked. */
+async function drawAlone(ctx: OffscreenCanvasRenderingContext2D, bitmap: ImageBitmap, input: SceneStageInput, entry: DialogueEntry): Promise<void> {
+  ctx.drawImage(bitmap, 0, 0);
+  for (const other of input.entries) {
+    if (other.id === entry.id) continue;
+    const block = sceneBlock(input.scene, other);
+    if (!block?.mask || !hasBlockGeometry(block, other)) continue;
+    const { box, blob } = block.mask;
+    const alpha = await createImageBitmap(blob);
+    const white = new OffscreenCanvas(alpha.width, alpha.height);
+    try {
+      const w = requireOffscreen2d(white);
+      w.drawImage(alpha, 0, 0); w.globalCompositeOperation = 'source-in'; w.fillStyle = '#fff'; w.fillRect(0, 0, white.width, white.height);
+      ctx.drawImage(white, box.left, box.top);
+    } finally { alpha.close(); white.width = white.height = 0; }
+  }
+}
+
+export async function recognizeSceneBlocks(input: SceneStageInput & { sourceLang?: SourceLanguage }, progress: ProgressCallback): Promise<Array<{ id: string; text: string }>> {
   await editorCore();
-  const { recognizeRegions } = await import('../ocr/manga-ocr.js');
-  const { recognizeCjkRegions } = await import('../ocr/cjk-ocr.js');
+  const { beginReading } = await import('../ocr/manga-ocr.js');
+  const { readLines } = await import('../ocr/line-ocr.js');
+  const { findPageLanguage, sourceText } = await import('../ocr/page-language.js');
   const bitmap = await createImageBitmap(input.image);
   const page = new OffscreenCanvas(bitmap.width, bitmap.height);
   const ctx = requireOffscreen2d(page);
-  const texts: Array<{ id: string; text: string }> = [];
+  const { sourceLang = 'ja' } = input;
   try {
-    for (const entry of writableEntries(input.scene, input.entries, input.ids)) {
-      ctx.drawImage(bitmap, 0, 0);
-      // OCR sees the original scan with neighboring glyph masks blanked.
-      for (const other of input.entries) {
-        if (other.id === entry.id) continue;
-        const block = sceneBlock(input.scene, other);
-        if (!block?.mask || !hasBlockGeometry(block, other)) continue;
-        const { box, blob } = block.mask;
-        const alpha = await createImageBitmap(blob);
-        const white = new OffscreenCanvas(alpha.width, alpha.height);
-        try {
-          const w = requireOffscreen2d(white);
-          w.drawImage(alpha, 0, 0); w.globalCompositeOperation = 'source-in'; w.fillStyle = '#fff'; w.fillRect(0, 0, white.width, white.height);
-          ctx.drawImage(white, box.left, box.top);
-        } finally { alpha.close(); white.width = white.height = 0; }
+    const entries = writableEntries(input.scene, input.entries, input.ids);
+    const known = new Map<string, { read: OcrEvidenceRead; text: string }>();
+    const read = async (language: PageLanguage, index: number): Promise<{ read: OcrEvidenceRead; text: string }> => {
+      const found = known.get(language + index);
+      if (found) return found;
+      const entry = entries[index];
+      await drawAlone(ctx, bitmap, input, entry);
+      let result: { read: OcrEvidenceRead; text: string };
+      if (language === 'ja') {
+        const reading = await beginReading(page, [entry], progress);
+        const surest = sourceLang === 'auto' ? (await reading.surest())[0] : { text: '', confidence: 0 };
+        result = { read: surest, text: (await reading.texts())[0] };
+      } else {
+        const [line] = await readLines(page, [entry], language, progress);
+        result = { read: line, text: sourceText(line, language) };
       }
-      const result = input.sourceLang && input.sourceLang !== 'ja'
-        ? await recognizeCjkRegions(page, [entry], input.sourceLang, progress, recognizeRegions)
-        : await recognizeRegions(page, [entry], progress);
-      texts.push({ id: entry.id!, text: result[0] ?? '' });
-    }
+      known.set(language + index, result);
+      return result;
+    };
+    const language = sourceLang !== 'auto' ? sourceLang : await findPageLanguage(entries, async (tried, asked) => {
+      const reads: OcrEvidenceRead[] = [];
+      for (const index of asked) reads.push((await read(tried, index)).read);
+      return reads;
+    });
+    const texts: Array<{ id: string; text: string }> = [];
+    for (const [index, entry] of entries.entries()) texts.push({ id: entry.id!, text: (await read(language, index)).text });
     return texts;
   } finally { bitmap.close(); page.width = page.height = 0; }
 }

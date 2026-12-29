@@ -454,3 +454,57 @@ test('Korean and Chinese lines cross the WASM boundary, and native OCR is assign
   assert.equal(app.hasSourceScript('你好', 'zh'), true);
   assert.equal(app.hasSourceScript('Hello', 'ko'), false);
 });
+
+test('the lines of a page tell its language, and English is joined with spaces', async () => {
+  const { app } = loadFrontend();
+  const of = (...lines) => app.languageOfPage('auto', lines.map(ja => ({ ja })));
+  assert.deepEqual([of('OK!', '行くぞ'), of('안녕'), of('你到底想做什么?', '太好了'), of('Hello')], ['ja', 'ko', 'zh', 'en']);
+  assert.deepEqual([of('領海'), of('', '?!'), of()], ['auto', 'auto', 'auto']);
+  assert.equal(app.languageOfPage('ko', [{ ja: '行くぞ' }]), 'ko');
+  assert.equal(app.languageOfPage(undefined, []), 'ja');
+  assert.equal(app.hasSourceScript('Hello', 'en'), true);
+  assert.equal(app.joinTextLines(['WAIT--', 'WHAT?'], 'en'), 'WAIT-- WHAT?');
+  assert.equal(app.joinTextLines(['你好', '吗'], 'zh'), '你好吗');
+  assert.equal(app.spokenEnglish({ text: 'WHERE AM I?', confidence: .95 }), true);
+  assert.equal(app.spokenEnglish({ text: 'THUD', confidence: .99 }), false);
+  assert.equal(app.readableEnglish({ text: '24', confidence: .99 }), false);
+  assert.equal(app.strayEnglishLine({ text: '7', confidence: .5 }), true);
+});
+
+test('Auto reads a page as Japanese first and goes on with the language of the page before', async () => {
+  const { app } = loadFrontend();
+  const source = { left: 0, top: 0, right: .1, bottom: .1 };
+  const regions = kinds => kinds.map(kind => ({ kind, source }));
+  const pages = {
+    ja: { ja: ['行くぞ', .95], en: ['H!', .4], ko: ['가', .3] },
+    en: { ja: ['STOP!', .9], en: ['STOP! IT IS HOT', .97], ko: ['가', .3] },
+    ko: { ja: ['ユリヨ', .3], en: ['H!', .4], ko: ['안녕하세요', .95] },
+    zh: { ja: ['你到底想', .8], en: ['H!', .4], ko: ['가', .3] },
+    few: { ja: ['領', .9], en: ['H!', .4], ko: ['가', .3] },
+  };
+  const find = async (page, kinds = ['dialogue', 'dialogue', 'free_text']) => {
+    const tried = [];
+    const language = await app.findPageLanguage(regions(kinds), async (reader, asked) => {
+      tried.push(reader);
+      const [text, confidence] = pages[page][reader];
+      return asked.map(() => ({ text, confidence }));
+    });
+    return [language, ...tried].join(' ');
+  };
+  // Sound effects alone are not worth the download of the Korean reader.
+  assert.equal(await find('ko', ['free_text']), 'ja ja en');
+  assert.equal(await find('ja'), 'ja ja');
+  assert.equal(app.expectsJapanese(), true);
+  assert.equal(await find('en'), 'en ja en');
+  assert.equal(app.expectsJapanese(), false);
+  assert.equal(await find('en'), 'en en');
+  assert.equal(await find('ko'), 'ko en ja ko');
+  assert.equal(await find('ko'), 'ko ko');
+  assert.equal(await find('zh'), 'zh ko ja en');
+  assert.equal(await find('zh'), 'zh ja en');
+  // Two characters are Japanese or Chinese, as the page before was.
+  assert.equal(await find('few'), 'zh ja en ko');
+  assert.equal(await find('ja'), 'ja ja');
+  assert.equal(await find('few'), 'ja ja en ko');
+  assert.equal(await find('en', []), 'ja');
+});

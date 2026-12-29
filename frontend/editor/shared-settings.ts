@@ -91,7 +91,7 @@ export function readSfxModeFromDom(): SfxMode {
 }
 
 export function parseSourceLanguage(value: string | null | undefined): SourceLanguage {
-  return value === 'ko' || value === 'zh' || value === 'auto' ? value : 'ja';
+  return value === 'ja' || value === 'ko' || value === 'zh' || value === 'en' ? value : 'auto';
 }
 
 export function readSourceLangFromDom(): SourceLanguage {

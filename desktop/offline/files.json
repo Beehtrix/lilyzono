@@ -1,4 +1,14 @@
 {
+  "models": {
+    "lilyzono.pages.dev/assets/ocr/english.onnx": {
+      "url": "https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/languages/english/rec.onnx",
+      "sha256": "4e16deb22c4da6468bdca539b2cd3c8687825538b67109177c47d359ab994cd7"
+    },
+    "lilyzono.pages.dev/assets/ocr/english.txt": {
+      "url": "https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/languages/english/dict.txt",
+      "sha256": "e025a66d31f327ba0c232e03f407ae8d105e1e709e7ccb3f408aa778c24e70d6"
+    }
+  },
   "stylesheets": {
     "fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&display=swap": "studio.css",
     "fonts.googleapis.com/css2?family=Bangers&family=JetBrains+Mono:wght@500&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=Pangolin&family=Patrick+Hand&display=swap": "lettering.css"

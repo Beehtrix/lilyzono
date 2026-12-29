@@ -1,4 +1,4 @@
-//! Reading Korean and Chinese with PP-OCR, which takes one line of text at a
+//! Reading Korean, Chinese and English with PP-OCR, which takes one line of text at a
 //! time: cutting a region into lines, laying vertical Chinese out
 //! horizontally, building the model's input and decoding what it returns.
 //!
@@ -10,6 +10,8 @@
 
 use super::js_space;
 use crate::cleanup::{js_round, luma};
+use crate::highres::morphology::{Connectivity, connected_components};
+use image::{GrayImage, Luma};
 
 /// Height of the model's input.
 pub const LINE_HEIGHT: usize = 48;
@@ -23,6 +25,7 @@ const MAX_LINES: usize = 14;
 pub enum Language {
     Korean,
     Chinese,
+    English,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -291,6 +294,158 @@ impl Ink<'_> {
     }
 }
 
+/// A connected piece of ink: a letter, a few that touch, a dot, or part of the
+/// drawing.
+#[derive(Clone, Copy)]
+struct Piece {
+    bounds: Bounds,
+    pixels: usize,
+}
+
+impl Bounds {
+    fn height(&self) -> usize {
+        self.bottom - self.top
+    }
+
+    /// Rows both have.
+    fn shared_rows(&self, other: &Self) -> usize {
+        (self.bottom.min(other.bottom)).saturating_sub(self.top.max(other.top))
+    }
+
+    /// Columns between the two.
+    fn apart(&self, other: &Self) -> usize {
+        (other.left.saturating_sub(self.right)).max(self.left.saturating_sub(other.right))
+    }
+
+    fn include(&mut self, other: &Self) {
+        self.left = self.left.min(other.left);
+        self.top = self.top.min(other.top);
+        self.right = self.right.max(other.right);
+        self.bottom = self.bottom.max(other.bottom);
+    }
+}
+
+impl Ink<'_> {
+    fn pieces(&self) -> Vec<Piece> {
+        let ink = GrayImage::from_raw(self.width as u32, self.height as u32, self.mask.to_vec())
+            .expect("the mask has one byte per pixel");
+        let mut pieces: Vec<Piece> = Vec::new();
+        let labels = connected_components(&ink, Connectivity::Eight, Luma([0]));
+        for (x, y, &Luma([label])) in labels.enumerate_pixels() {
+            let Some(at) = (label as usize).checked_sub(1) else {
+                continue;
+            };
+            let (x, y) = (x as usize, y as usize);
+            let pixel = Bounds {
+                left: x,
+                top: y,
+                right: x + 1,
+                bottom: y + 1,
+            };
+            if at == pieces.len() {
+                pieces.push(Piece {
+                    bounds: pixel,
+                    pixels: 0,
+                });
+            }
+            pieces[at].bounds.include(&pixel);
+            pieces[at].pixels += 1;
+        }
+        pieces
+    }
+}
+
+/// Lines of English, put together from their letters. In a balloon the lines
+/// are set so close that a "g" reaches down to the "t" below, and the outline
+/// of the balloon runs down the side of the region, so few rows are empty.
+/// None when the region has no letter that is whole.
+fn lettered(ink: &Ink) -> Option<Vec<Line>> {
+    let pieces = ink.pieces();
+    let at_edge =
+        |b: &Bounds| b.left == 0 || b.top == 0 || b.right == ink.width || b.bottom == ink.height;
+    let mut whole: Vec<&Piece> = pieces
+        .iter()
+        .filter(|piece| !at_edge(&piece.bounds) && piece.bounds.height() >= 4)
+        .collect();
+    whole.sort_by_key(|piece| piece.bounds.height());
+    // The height half of the ink is in, so that dots and dust do not count.
+    let total: usize = whole.iter().map(|piece| piece.pixels).sum();
+    let mut seen = 0;
+    let letter = whole.iter().find_map(|piece| {
+        seen += piece.pixels;
+        (seen * 2 >= total).then(|| piece.bounds.height() as f64)
+    })?;
+    let height = |bounds: &Bounds| bounds.height() as f64;
+    // A letter cut off by the edge has another beside it; an outline has not.
+    let beside_a_letter = |bounds: &Bounds| {
+        whole.iter().any(|other| {
+            let other = &other.bounds;
+            height(other) >= letter * 0.4
+                && bounds.shared_rows(other) as f64 > height(bounds).min(height(other)) * 0.3
+                && bounds.apart(other) as f64 <= letter * 0.5
+        })
+    };
+    let (mut letters, marks): (Vec<Bounds>, Vec<Bounds>) = pieces
+        .iter()
+        .map(|piece| piece.bounds)
+        .filter(|b| height(b) <= letter * 2.2 && (!at_edge(b) || beside_a_letter(b)))
+        .partition(|bounds| height(bounds) >= letter * 0.5);
+    letters.sort_by_key(|bounds| bounds.top + bounds.bottom);
+    let mut lines: Vec<Bounds> = Vec::new();
+    for bounds in letters {
+        let mut most = 0.0;
+        let mut own = None;
+        for (at, line) in lines.iter().enumerate() {
+            let shared = bounds.shared_rows(line) as f64 / height(&bounds).min(height(line));
+            if shared > most {
+                most = shared;
+                own = Some(at);
+            }
+        }
+        match own {
+            Some(at) if most >= 0.5 => lines[at].include(&bounds),
+            _ => lines.push(bounds),
+        }
+    }
+    lines.sort_by_key(|line| line.top);
+    // Dots and commas go to the nearest line as its letters leave it.
+    let lettered = lines.clone();
+    for mark in marks {
+        let middle = (mark.top + mark.bottom) as f64 / 2.0;
+        let distance = |line: &Bounds| {
+            (line.top as f64 - middle)
+                .max(middle - line.bottom as f64)
+                .max(0.0)
+        };
+        let nearest = (0..lettered.len())
+            .min_by(|&a, &b| distance(&lettered[a]).total_cmp(&distance(&lettered[b])));
+        if let Some(at) = nearest
+            && distance(&lettered[at]) <= letter * 0.5
+            && mark.apart(&lettered[at]) as f64 <= letter * 1.2
+        {
+            lines[at].include(&mark);
+        }
+    }
+    let lines: Vec<Line> = lines
+        .into_iter()
+        .take(MAX_LINES)
+        .map(|line| {
+            let pad_y = rounded(height(&line) * 0.18, 2);
+            let pad_x = rounded(height(&line) * 0.4, 3);
+            Line {
+                bounds: Bounds {
+                    left: line.left.saturating_sub(pad_x),
+                    top: line.top.saturating_sub(pad_y),
+                    right: ink.width.min(line.right + pad_x),
+                    bottom: ink.height.min(line.bottom + pad_y),
+                },
+                characters: Vec::new(),
+            }
+        })
+        .collect();
+    (!lines.is_empty()).then_some(lines)
+}
+
 /// Splits a region into lines of text. Korean vowels that sit apart from
 /// their syllable stay with it. Tall Chinese regions may hold vertical
 /// columns instead, read right to left.
@@ -335,6 +490,11 @@ pub fn split(rgba: &[u8], width: usize, height: usize, language: Language) -> Li
         width,
         height,
     };
+    if language == Language::English
+        && let Some(lines) = lettered(&ink)
+    {
+        return Lines { lines, invert };
+    }
     let (w, h) = (width as f64, height as f64);
     let rows = bands(
         &smoothed(&row_ink),
@@ -398,7 +558,7 @@ fn join_syllables(rows: Vec<[usize; 2]>, language: Language) -> Vec<[usize; 2]> 
     let line = tallest as f64;
     let thin = match language {
         Language::Korean => line * 0.65,
-        Language::Chinese => line * 0.56,
+        Language::Chinese | Language::English => line * 0.56,
     };
     let limit = (line * 1.35).max(36.0);
     let gap = rounded(line * 0.35, 4);
@@ -674,6 +834,45 @@ mod tests {
         });
         assert_eq!(image.width, 960.0);
         assert_eq!(image.draws.len(), 21);
+    }
+
+    #[test]
+    fn english_lines_are_told_apart_by_their_letters() {
+        // Two lines of three letters; the last letter of the first reaches
+        // down past the top of the second, as a "g" does.
+        let letters = [
+            [20, 10, 28, 24],
+            [32, 10, 40, 24],
+            [44, 14, 52, 29],
+            [20, 28, 28, 42],
+            [32, 28, 40, 42],
+            [44, 31, 52, 42],
+        ];
+        let full_stop = [55, 39, 58, 42];
+        // The outline of the balloon, a scrap of the drawing at the edge.
+        let drawing = [[2, 0, 4, 50], [77, 20, 80, 34]];
+        let boxes: Vec<[usize; 4]> = letters
+            .into_iter()
+            .chain([full_stop])
+            .chain(drawing)
+            .collect();
+        let found = split(&page(80, 50, 255, 0, &boxes), 80, 50, Language::English);
+        let bounds: Vec<Bounds> = found.lines.iter().map(|line| line.bounds).collect();
+        let line = |left, top, right, bottom| Bounds {
+            left,
+            top,
+            right,
+            bottom,
+        };
+        assert_eq!(bounds, [line(12, 7, 60, 32), line(14, 25, 64, 45)]);
+    }
+
+    #[test]
+    fn an_english_letter_cut_off_by_the_edge_stays_in_its_line() {
+        let boxes = [[0, 10, 6, 24], [10, 10, 18, 24], [22, 10, 30, 24]];
+        let found = split(&page(60, 40, 255, 0, &boxes), 60, 40, Language::English);
+        assert_eq!(found.lines.len(), 1);
+        assert_eq!(found.lines[0].bounds.left, 0);
     }
 
     #[test]

@@ -665,11 +665,11 @@ export interface EditorCoreExports
   ocr_effect_fits(width: number, height: number): WasmBool;
   ocr_masked_square(width: number, height: number): WasmPtr;
   ocr_plain_padding(width: number, height: number): number;
-  ocr_line_dictionary(korean: boolean): number;
-  ocr_line_decode(korean: boolean, classes: number): number;
+  ocr_line_dictionary(language: number): number;
+  ocr_line_decode(language: number, classes: number): number;
   ocr_line_kept_count(): number;
   ocr_line_kept(): WasmPtr;
-  ocr_line_split(width: number, height: number, korean: boolean): number;
+  ocr_line_split(width: number, height: number, language: number): number;
   ocr_line_images(): WasmPtr;
   ocr_line_height(): number;
   ocr_line_tensor(width: number, height: number, invert: boolean): number;
@@ -677,6 +677,7 @@ export interface EditorCoreExports
   ocr_sample_input(count: number): WasmPtr;
   ocr_language_sample(): number;
   ocr_is_korean(confidence: number): WasmBool;
+  ocr_has_script(language: number): WasmBool;
   scene_ocr_side(): number;
   scene_ocr_input(masked: boolean, inverse: boolean): WasmPtr;
   scene_ocr_vocabulary(): number;
@@ -695,6 +696,14 @@ export interface EditorCoreExports
   comic_regions(): number;
   prepare_evidence_text(len: number): WasmPtr;
   prepare_evidence_reads(count: number): WasmPtr;
+  japanese_page(afterJapanese: boolean): WasmBool;
+  english_page(): WasmBool;
+  readable_english(): WasmBool;
+  spoken_english(): WasmBool;
+  stray_english_line(): WasmBool;
+  language_of_lines(): number;
+  language_of_japanese_reads(): number;
+  join_text_lines(language: number): number;
   spoken_outside_balloon(): WasmBool;
   corroborated_japanese_phrase(): WasmBool;
   corroborated_japanese_block(score: number): WasmBool;

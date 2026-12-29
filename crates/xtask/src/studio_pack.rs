@@ -32,11 +32,12 @@ pub fn run(root: &Path, output: &Path) -> Result<String, String> {
     }
     for (address, hash) in strings(&pins, "fonts")? {
         let path = root.join("dist/app-fonts").join(&address);
-        let bytes = fs::read(&path)
-            .map_err(|e| format!("{address}: {e}, run node tools/fetch_app_fonts.ts"))?;
-        if hex::encode(Sha256::digest(&bytes)) != hash {
-            return Err(format!("{address} does not match its pinned hash"));
-        }
+        check(&path, &address, &hash, "fetch_app_fonts")?;
+        entries.insert(address, path);
+    }
+    for (address, hash) in model_hashes(&pins)? {
+        let path = root.join("dist/app-models").join(&address);
+        check(&path, &address, &hash, "fetch_ocr_models")?;
         entries.insert(address, path);
     }
     let package = json(&root.join("package.json"))?;
@@ -55,6 +56,28 @@ pub fn run(root: &Path, output: &Path) -> Result<String, String> {
         output.display(),
         entries.len()
     ))
+}
+
+fn check(path: &Path, address: &str, hash: &str, tool: &str) -> Result<(), String> {
+    let bytes = fs::read(path).map_err(|e| format!("{address}: {e}, run node tools/{tool}.ts"))?;
+    if hex::encode(Sha256::digest(&bytes)) != hash {
+        return Err(format!("{address} does not match its pinned hash"));
+    }
+    Ok(())
+}
+
+fn model_hashes(pins: &Value) -> Result<Vec<(String, String)>, String> {
+    let models = pins["models"]
+        .as_object()
+        .ok_or("files.json has no models")?;
+    models
+        .iter()
+        .map(|(address, model)| {
+            let hash = model["sha256"].as_str();
+            let hash = hash.ok_or_else(|| format!("{address} has no sha256"))?;
+            Ok((address.clone(), hash.to_owned()))
+        })
+        .collect()
 }
 
 fn json(path: &Path) -> Result<Value, String> {

@@ -1339,7 +1339,11 @@ mod tests {
                 "Hướng đọc",
                 &["Phải → Trái", "Trái → Phải"],
             ),
-            list("source-lang", "Từ", &["Tiếng Nhật", "Tiếng Hàn", "Tự động"]),
+            list(
+                "source-lang",
+                "Từ",
+                &["Tự động", "Tiếng Nhật", "Tiếng Hàn", "Tiếng Anh"],
+            ),
             list(TARGET, "Dịch sang", &["Tiếng Việt", "Tiếng Anh"]),
             Control {
                 near: false,
@@ -1432,6 +1436,12 @@ mod tests {
             ("Đọc từ trái sang phải", "reading-order=Trái → Phải"),
             ("Read right to left", "(reading-order=Phải → Trái)"),
             ("Truyện tiếng Hàn", "source-lang=Tiếng Hàn"),
+            ("Truyện tiếng Anh", "source-lang=Tiếng Anh"),
+            ("The comic is in English", "source-lang=Tiếng Anh"),
+            (
+                "Dịch từ tiếng Anh sang tiếng Việt",
+                "source-lang=Tiếng Anh, (target=Tiếng Việt)",
+            ),
             (
                 "Dịch từ tiếng Hàn sang tiếng Anh",
                 "source-lang=Tiếng Hàn, target=Tiếng Anh",

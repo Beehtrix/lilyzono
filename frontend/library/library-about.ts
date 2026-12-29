@@ -23,7 +23,7 @@ const onGoogle = (words: string, label: string): HTMLAnchorElement => {
 };
 
 /** Languages the companion reads. */
-const readable = (language: string): boolean => /^(ja|ko|zh)\b/.test(language);
+const readable = (language: string): boolean => /^(ja|ko|zh|en)\b/.test(language);
 
 /** Tells about comics and leads to where their publishers show them. Nothing is downloaded here. */
 export function createLibraryAbout(changed: () => void) {

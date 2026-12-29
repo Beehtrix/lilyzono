@@ -7,9 +7,11 @@
 //! `Math.exp` and `Math.log`, whose last digits differ between browsers. The
 //! app's engine runs it with [`manga`].
 //!
-//! Pixels are RGBA. Korean and Chinese are read with another model, see
-//! [`lines`], and lettering on art with a third, see [`scene`].
+//! Pixels are RGBA. Korean, Chinese and English are read with other models, see
+//! [`lines`], and lettering on art with one more, see [`scene`]. [`language`]
+//! tells which language a page is in.
 
+pub mod language;
 pub mod lines;
 pub mod manga;
 pub mod native;

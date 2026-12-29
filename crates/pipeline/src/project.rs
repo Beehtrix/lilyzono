@@ -390,6 +390,7 @@ pub fn normalize_source_language(lang: Option<&str>) -> &'static str {
     match lang {
         Some("ko") => "ko",
         Some("zh") => "zh",
+        Some("en") => "en",
         Some("auto") => "auto",
         _ => "ja",
     }

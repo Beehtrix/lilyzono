@@ -19,6 +19,8 @@ Chưa có tệp? Mở **Hướng dẫn** để thực hành trên một trang t�
 
 **Dải webtoon dài:** ảnh cao hơn 3.000 px và cao hơn 2,5 lần chiều rộng được tách thành trang ngay khi thêm vào. Chỗ cắt nằm ở khoảng trống giữa các khung tranh. Nếu có đoạn không có khoảng trống, Studio báo số chỗ cắt đi qua tranh để bạn xem lại. Không điểm ảnh nào bị đổi nên các trang xuất ra ghép lại được.
 
+**Ngôn ngữ gốc:** ô **Nguồn** để sẵn **Tự động**: app đọc thử rồi tự nhận trang tiếng Nhật, Hàn, Trung hay Anh. Trang quá ít chữ có thể bị nhận nhầm; khi đó chọn thẳng ngôn ngữ rồi chạy lại trang. JVR chỉ dịch từ tiếng Nhật; Hy-MT3 dịch từ tiếng Nhật, và từ tiếng Anh khi đích là tiếng Việt.
+
 **Ngôn ngữ đích:** Google Dịch, API Key và bản dịch có sẵn dùng được tiếng Việt, Anh, Tây Ban Nha, Bồ Đào Nha (Brazil), Indonesia, Pháp, Đức và Ý. Model trên máy chỉ dịch sang tiếng Việt hoặc tiếng Anh.
 
 ### Chỉnh sửa và xuất tệp
@@ -72,7 +74,7 @@ Khi dùng **Google Dịch**, văn bản được gửi tới Google. Với **Cha
 
 Phần **Giới thiệu truyện** hiện trước: các bộ có tên đó, kèm tác giả, thể loại, năm và tình trạng. Bấm vào một bộ để xem tóm tắt ngắn và link tới trang mà nhà xuất bản đăng truyện, như Shonen Jump+ hoặc MANGA Plus. Nếu nhà xuất bản có đăng từng chương, app liệt kê theo ngôn ngữ. Link mở bằng trình duyệt của bạn và app không tải gì từ đó.
 
-Với bản gốc tiếng Nhật, Hàn hoặc Trung, bấm **Đọc và dịch**: app mở trang đó trong trình duyệt, **Đồng hành** tự nhận cửa sổ rồi dịch chữ ngay trên trang, kể cả khi bạn chuyển sang chương khác trong cùng cửa sổ. Nếu sau 30 giây chưa nhận ra, Đồng hành hiện danh sách cửa sổ để bạn chọn. Đồng hành không đọc được chữ tiếng Anh, nên các chương tiếng Anh chỉ có link.
+Với chương tiếng Nhật, Hàn, Trung hoặc Anh, bấm **Đọc và dịch**: app mở trang đó trong trình duyệt, **Đồng hành** tự nhận cửa sổ rồi dịch chữ ngay trên trang, kể cả khi bạn chuyển sang chương khác trong cùng cửa sổ. Nếu sau 30 giây chưa nhận ra, Đồng hành hiện danh sách cửa sổ để bạn chọn. Đồng hành không đọc được chữ tiếng Anh, nên các chương tiếng Anh chỉ có link.
 
 Các trang chính thức có chương để đọc nằm trên cùng, kèm ngôn ngữ; trang chỉ bán tập hoặc giới thiệu truyện được ghi riêng bên dưới. Thông tin và link lấy từ [MangaDex](https://mangadex.org) và [AniList](https://anilist.co), tóm tắt lấy từ Wikipedia (CC BY-SA 4.0). App chỉ hiện link của những nhà xuất bản và cửa hàng app biết. Có chương phải trả phí hoặc không mở được ở một số nước, và nhiều bộ chưa có link từng chương.
 

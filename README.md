@@ -24,7 +24,7 @@
 - [**LilyDive**](#lilydive) works the app for you when you say or type what you want.
 - [**Studio**](#studio) removes the text, translates it and letters it again, for one page or a whole chapter.
 
-The app finds, removes and letters text on your computer and sends no picture anywhere for it. Once the models are downloaded, these steps work offline. An NVIDIA card is not required. Comics in Japanese, Korean or Chinese can be translated into Vietnamese, English, Spanish, Portuguese, Indonesian, French, German or Italian, depending on the [translator](#translators).
+The app finds, removes and letters text on your computer and sends no picture anywhere for it. Once the models are downloaded, these steps work offline. An NVIDIA card is not required. Comics in Japanese, Korean, Chinese or English can be translated into Vietnamese, English, Spanish, Portuguese, Indonesian, French, German or Italian, depending on the [translator](#translators).
 
 If Lilyzono is useful to you, a star on this page helps other readers and translators find it.
 
@@ -133,14 +133,14 @@ The [user guide](docs/guides/user-guide.md) explains each part.
 
 | Translator | Languages | Runs | Needs |
 | --- | --- | --- | --- |
-| Google Translate | Japanese, Korean, Chinese → all eight languages | Online | No key |
-| ChatGPT | Japanese, Korean, Chinese → all eight languages | Online | Signing in with your ChatGPT account. It uses your plan, without an API key |
-| Gemini, OpenAI, OpenRouter, DeepSeek, Groq, Claude or an OpenAI-compatible server | Japanese, Korean, Chinese → all eight languages | Online | Your own API key |
+| Google Translate | Japanese, Korean, Chinese, English → all eight languages | Online | No key |
+| ChatGPT | Japanese, Korean, Chinese, English → all eight languages | Online | Signing in with your ChatGPT account. It uses your plan, without an API key |
+| Gemini, OpenAI, OpenRouter, DeepSeek, Groq, Claude or an OpenAI-compatible server | Japanese, Korean, Chinese, English → all eight languages | Online | Your own API key |
 | JVR 9 Quality (selected first) | Japanese → Vietnamese | On your computer | 6.7 GB download, 12 GB RAM |
 | JVR 7 Lite | Japanese → Vietnamese | On your computer | 4.2 GB download, 8 GB RAM |
 | JVR 7 | Japanese → Vietnamese | On your computer | 15.8 GB download, 24 GB RAM |
 | Hy-MT3 1.8B | Japanese → Vietnamese or English | On your computer | 1.4 GB download, 8 GB RAM |
-| Index-Translate 9B | Japanese, Korean, Chinese → Vietnamese or English | On your computer | 5.8 GB download, 16 GB RAM |
+| Index-Translate 9B | Japanese, Korean, Chinese, English → Vietnamese or English | On your computer | 5.8 GB download, 16 GB RAM |
 
 The eight languages are Vietnamese, English, Spanish, Portuguese (Brazil), Indonesian, French, German and Italian. Models on your computer are downloaded once, on first use.
 
@@ -153,7 +153,7 @@ You need 64-bit Windows 10 or 11.
 3. **Open** `Lilyzono.exe` in the extracted folder. The files in it have to stay together; for quick access make a shortcut instead of moving `Lilyzono.exe`.
 4. The builds are not code-signed, so Windows may show **"Windows protected your PC"** the first time. Click **More info**, then **Run anyway**. To be sure the file was not changed, compare its SHA-256 with the one on the [release page](https://github.com/lilyzono-world/lilyzono/releases/latest) before you open it.
 
-On the first start the app opens its **Quick guide** with a practice page. The first time you detect text it needs a connection to download the models; those for finding and removing text are about 380 MB, and those for reading Japanese about 130 MB; Korean and Chinese need smaller ones on top of that.
+On the first start the app opens its **Quick guide** with a practice page. The first time you detect text it needs a connection to download the models; those for finding and removing text are about 380 MB, and those for reading Japanese about 130 MB; Korean and Chinese need smaller ones on top of that, and the one for English comes with the app.
 
 **The app does not open?**
 

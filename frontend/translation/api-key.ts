@@ -27,6 +27,7 @@ import {
 } from './api-providers.js';
 import { AgentError, askChatGpt, chatGptError, saveChatGptModels } from '../agent/native-agent.js';
 import { bubbleId, checkPageReply, pageContext } from './page-lines.js';
+import { languageOfPage } from '../ocr/source-scripts.js';
 import {
   detectJvrJaPronounCues,
   detectJvrPronounDrift,
@@ -884,8 +885,8 @@ export async function translateWithApiKey(
     if (options.chapterMemory && chapterMemory) Object.assign(options.chapterMemory, chapterMemory);
     return { entries: translated };
   }
-  const sourceLang: SourceLanguage = options.sourceLang ?? 'ja';
   await editorCore();
+  const sourceLang = languageOfPage(options.sourceLang, entries);
   if (options.companion) return translateCompanion(entries, config, options, sourceLang);
   const context = pageContext(entries, options.pages, sourceLang);
   const { source, sfxKeys, panels, chapterGlossary, turns } = context;
@@ -1015,7 +1016,7 @@ export async function translateWithApiKey(
       }),
     };
   }
-  const sourceNoun = sourceLang === 'ko' ? 'chữ Hàn' : sourceLang === 'zh' ? 'chữ Trung' : sourceLang === 'auto' ? 'chữ gốc' : 'chữ Nhật';
+  const sourceNoun = sourceLang === 'ko' ? 'chữ Hàn' : sourceLang === 'zh' ? 'chữ Trung' : sourceLang === 'auto' ? 'chữ gốc' : sourceLang === 'en' ? 'chữ Anh' : 'chữ Nhật';
   throw new Error(`API (${config.model}) trả bản dịch thiếu câu, lặp từ, còn ${sourceNoun} hoặc lặp trang trước. Bấm Dịch tiếp để thử lại.`);
 }
 

@@ -13,7 +13,9 @@ import {
   recognizeImageScene,
   saveImageSceneMask,
 } from '../page-worker/japanese-page.js';
-import { isVisionCapableApiConfig } from '../translation/api-providers.js';
+import { readsPicture } from '../translation/api-providers.js';
+import { refuseLanguage } from '../translation/japanese-only.js';
+import { languageOfPage } from '../ocr/source-scripts.js';
 import { type ChapterPronounMemory, createChapterMemory, previousChapterPages } from '../translation/pronoun-memory.js';
 import { blobToJpegPage, buildPdfFromJpegs } from '../project/pdf-export.js';
 import {
@@ -191,15 +193,16 @@ export function download(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** Whether the search for faint Japanese lettering is worth it. */
+const mayBeJapanese = (sourceLang: SourceLanguage | undefined): boolean => !sourceLang || sourceLang === 'ja' || sourceLang === 'auto';
+
 function isNonJapanesePage(
   sourceLang: SourceLanguage | undefined,
   entries: ReadonlyArray<{ ja: string }>,
 ): boolean {
-  if (sourceLang === 'ko' || sourceLang === 'zh') return true;
-  if (sourceLang === 'auto') {
-    return !entries.some(entry => /[\u3041-\u3096\u30a1-\u30fa]/u.test(entry.ja));
-  }
-  return false;
+  // A page nobody has read yet is treated as Japanese, as it would be with that chosen.
+  const language = languageOfPage(sourceLang, entries);
+  return language !== 'ja' && language !== 'auto';
 }
 
 function redrawPlan(
@@ -834,7 +837,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
       }
       invoke('Đọc lại chữ gốc', 'scene_recognize', async (ids, scene) => {
         const before = panel.entries;
-        const sources = await recognizeImageScene({ image: page.image, entries: before, scene, ids, sourceLang: page.sourceLang }, thinkingProgress(notify));
+        const sources = await recognizeImageScene({ image: page.image, entries: before, scene, ids, sourceLang: languageOfPage(page.sourceLang, before) }, thinkingProgress(notify));
         if (page.scene !== scene || panel.entries !== before || !entry.isConnected) throw new Error('Trang đã thay đổi. Hãy đọc lại vùng.');
         panel.applySources(sources); await page.flush?.();
       });
@@ -1553,7 +1556,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
     if (!unread.length) return regions;
     // All regions go along: the letters of the others are blanked before one is read.
     const sources = await recognizeImageScene({
-      image: page.image, entries: regions, ids: unread.map(region => region.id!), scene: page.scene!, sourceLang: page.sourceLang ?? 'ja',
+      image: page.image, entries: regions, ids: unread.map(region => region.id!), scene: page.scene!, sourceLang: languageOfPage(page.sourceLang, regions),
     }, progress);
     const texts = new Map(sources.map(source => [source.id, source.text]));
     return regions.map(region => ({ ...region, ja: texts.get(region.id!) ?? region.ja }));
@@ -1727,10 +1730,10 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
         return lines.length ? [{ page, text: [page.image.name, ...lines.map(item => `${item.ja}\n${item.translation}`)].join('\n\n') }] : [];
       });
       if (!sections.length) return false;
-      const { sourceLang = 'ja', language } = sections[0].page;
+      const { sourceLang, language, entries } = sections[0].page;
       download(
         new Blob([sections.map(section => section.text).join('\n\n')], { type: 'text/plain;charset=utf-8' }),
-        `lilyzono-${sourceLang}-${language}.txt`,
+        `lilyzono-${languageOfPage(sourceLang, entries)}-${language}.txt`,
       );
       return true;
     },
@@ -1808,7 +1811,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
       const draft = cleanupStrategy === LIGHT_CLEANUP.strategy ? undefined : scanned;
       const fast = cleanupStrategy === FAST;
       const reviewStartedAt =
-        fast || sfxMode === 'keep' || (sourceLang && sourceLang !== 'ja') ? undefined : Date.now();
+        fast || sfxMode === 'keep' || !mayBeJapanese(sourceLang) ? undefined : Date.now();
       const page: PageState = {
         image,
         clean: null,
@@ -1978,22 +1981,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
       const gen = sessionGeneration;
       const effectiveSourceLang: SourceLanguage = sourceLang ?? 'ja';
       const layoutDetector = cleanupLayoutDetector(cleanupStrategy);
-      if (
-        !provider &&
-        !apiKeyConfig &&
-        (effectiveSourceLang === 'ko' || effectiveSourceLang === 'zh') &&
-        (translationModel === 'jvr' || translationModel === 'jvr-lite' || translationModel === 'jvr-9-quality' || translationModel === 'hy-mt3' || translationModel === 'hy-mt3-vi')
-      ) {
-        throw new Error(
-          translationModel === 'jvr-9-quality'
-            ? 'JVR 9 Quality chỉ hỗ trợ truyện tiếng Nhật (Manga). Với truyện Hàn (Manhwa) hoặc Trung (Manhua), hãy chọn Google Dịch, API Key hoặc Index-Translate 9B.'
-            : translationModel === 'jvr-lite'
-            ? 'JVR 7 Lite chỉ hỗ trợ truyện tiếng Nhật (Manga). Với truyện Hàn (Manhwa) hoặc Trung (Manhua), hãy chọn Google Dịch, API Key hoặc Index-Translate 9B.'
-            : translationModel === 'jvr'
-              ? 'JVR 7 chỉ hỗ trợ truyện tiếng Nhật (Manga). Với truyện Hàn (Manhwa) hoặc Trung (Manhua), hãy chọn Google Dịch, API Key hoặc Index-Translate 9B.'
-              : 'Hy-MT3 chỉ hỗ trợ truyện tiếng Nhật (Manga). Với truyện Hàn (Manhwa) hoặc Trung (Manhua), hãy chọn Google Dịch, API Key hoặc Index-Translate 9B.',
-        );
-      }
+      if (!provider && !apiKeyConfig) refuseLanguage(translationModel, effectiveSourceLang);
       if (
         pending &&
         (pending.image !== image ||
@@ -2034,7 +2022,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
         page.cleanKey = scanned.clean ? scanned.cleanKey : undefined;
         const regions = scanned.entries.filter(entry => !entry.manual || entry.ja.trim()).map(entry => ({ ...entry, translation: '' }));
         // After Clean text only the reading is missing. A script and a model that reads the picture itself do without.
-        const unneeded = provider ? !scanFirst : apiKeyConfig && effectiveSourceLang !== 'ja' && isVisionCapableApiConfig(apiKeyConfig);
+        const unneeded = provider ? !scanFirst : apiKeyConfig && readsPicture(effectiveSourceLang, apiKeyConfig);
         page.recognized = scanned.ocr || unneeded ? regions : await readUnread(page, regions, progress);
         if (gen !== sessionGeneration) return;
       } else if (cleanupStrategy !== 'safe' && (!provider || scanFirst) && !apiKeyConfig && !page.recognized) {
@@ -2046,10 +2034,31 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
         if (gen !== sessionGeneration) return;
         page.recognized = withOwnText(found);
       }
+      const readRegions = async () => {
+        progress('Đang chuẩn bị nhận diện và OCR…');
+        const reviewAt =
+          cleanupStrategy === FAST || sfxMode === 'keep' || !mayBeJapanese(effectiveSourceLang) ? undefined : Date.now();
+        return withOwnText(await readJapaneseLayout(
+          image,
+          progress,
+          readingOrder !== 'ltr',
+          reviewAt,
+          sfxMode,
+          effectiveSourceLang,
+          runsOnProcessor(cleanupStrategy),
+          layoutDetector,
+        ));
+      };
+      if (!provider && effectiveSourceLang === 'auto' && !page.recognized) {
+        page.recognized = await readRegions();
+        if (gen !== sessionGeneration) return;
+      }
+      // What the translator is told. Auto is settled by what was read.
+      const textLang = languageOfPage(effectiveSourceLang, page.recognized ?? []);
       const contextPages = provider ? pages : previousChapterPages(pages, pageIndex);
       if (provider) {
         page.translated ??= await provider(image, progress, page.recognized);
-      } else if (apiKeyConfig && effectiveSourceLang !== 'ja') {
+      } else if (apiKeyConfig && (textLang === 'ko' || textLang === 'zh')) {
         const {
           encodeBlobForVision,
           translatePageWithVisionApi,
@@ -2060,7 +2069,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
         // Text that was read before may have been corrected, so it is translated as it stands, and the picture goes along.
         // The model reads the regions without text, and a page on which nothing was found.
         const known = goesOn && page.recognized && (page.recognized.length ? page.recognized.every(region => region.ja.trim()) : !scanned?.blank);
-        if (!page.translated && isVisionCapableApiConfig(apiKeyConfig) && !known) {
+        if (!page.translated && readsPicture(textLang, apiKeyConfig) && !known) {
           if (!page.recognized) {
             progress('Đang nhận diện bóng thoại…');
             page.recognized = await detectLayout(
@@ -2070,7 +2079,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
               progress,
               undefined,
               sfxMode,
-              effectiveSourceLang,
+              textLang,
               { cpuOnly: runsOnProcessor(cleanupStrategy), detector: layoutDetector },
             );
           }
@@ -2083,7 +2092,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
                 visionImage,
                 detectedRegions: page.recognized,
                 language,
-                sourceLang: effectiveSourceLang,
+                sourceLang: textLang,
                 // Text outside the boxes of a scan may belong to one that the user removed.
                 sfxMode: goesOn && page.recognized.length ? 'keep' : sfxMode,
                 instructions,
@@ -2115,7 +2124,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
               readingOrder !== 'ltr',
               undefined,
               sfxMode,
-              effectiveSourceLang,
+              textLang,
               runsOnProcessor(cleanupStrategy),
               layoutDetector,
             );
@@ -2124,7 +2133,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
           page.recognized = withOwnText(page.recognized);
           page.translated = await translateWithApiKey(page.recognized, {
             language,
-            sourceLang: effectiveSourceLang,
+            sourceLang: textLang,
             instructions,
             progress,
             pages: contextPages,
@@ -2134,21 +2143,8 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
             pageIndex: pageIndex ?? pages.length,
           });
         }
-      } else if (!page.recognized) {
-        progress('Đang chuẩn bị nhận diện và OCR…');
-        const reviewAt =
-          cleanupStrategy === FAST || sfxMode === 'keep' || effectiveSourceLang !== 'ja' ? undefined : Date.now();
-        page.recognized = await readJapaneseLayout(
-          image,
-          progress,
-          readingOrder !== 'ltr',
-          reviewAt,
-          sfxMode,
-          effectiveSourceLang,
-          runsOnProcessor(cleanupStrategy),
-          layoutDetector,
-        );
-        page.recognized = withOwnText(page.recognized);
+      } else {
+        page.recognized ??= await readRegions();
       }
       if (gen !== sessionGeneration) return;
       if (!page.translated) {
@@ -2160,7 +2156,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
           const { translateWithApiKey } = await import('../translation/api-key.js');
           page.translated = await translateWithApiKey(page.recognized!, {
             language,
-            sourceLang: effectiveSourceLang,
+            sourceLang: textLang,
             instructions,
             progress,
             pages: contextPages,
@@ -2173,7 +2169,7 @@ export function createTypesetSession(sessionOptions?: TypesetSessionOptions): Ty
           const { translateIndexPage } = await import('../translation/index-page.js');
           page.translated = await translateIndexPage(page.recognized!, {
             language,
-            sourceLang: effectiveSourceLang,
+            sourceLang: textLang,
             instructions,
             progress,
             pages: contextPages,

@@ -8,7 +8,7 @@ import { type EditorCoreExports, wasmF64, wasmU8 } from '../types/wasm.js';
 
 let encoder: TextEncoder | undefined;
 
-function loadReads(core: EditorCoreExports, reads: ReadonlyArray<OcrEvidenceRead>): EditorCoreExports {
+export function loadReads(core: EditorCoreExports, reads: ReadonlyArray<OcrEvidenceRead>): EditorCoreExports {
   const encode = encoder ??= new TextEncoder();
   const encoded = reads.map(read => encode.encode(read.text));
   let total = 0;

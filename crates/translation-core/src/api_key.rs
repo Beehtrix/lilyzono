@@ -231,7 +231,8 @@ pub fn source_language_label(source_lang: &str) -> &'static str {
     match source_lang {
         "ko" => "Korean manhwa/webtoon",
         "zh" => "Chinese manhua",
-        "auto" => "Japanese manga, Korean manhwa, or Chinese manhua",
+        "en" => "English comic",
+        "auto" => "Japanese manga, Korean manhwa, Chinese manhua, or English comic",
         _ => "Japanese manga",
     }
 }
@@ -279,8 +280,11 @@ pub fn build_multilingual_api_system_prompt(opts: &MultilingualPromptInput) -> S
             "zh" => {
                 "Giữ văn phong manhua Trung Quốc tự nhiên (hiện đại dùng ngôi tự nhiên; cổ trang/tu tiên dùng sư phụ/sư huynh/tại hạ/các hạ/bản tọa/ngươi/ta và Hán-Việt mượt); tuyệt đối không để sót chữ Hán hay phiên âm pinyin thô."
             }
+            "en" => {
+                "Tiếng Anh chỉ có I/you: hãy chọn xưng hô tiếng Việt theo quan hệ, tuổi tác và giọng điệu nhân vật rồi giữ nhất quán theo từng cặp; dịch thành ngữ, tiếng lóng theo nghĩa, không dịch từng chữ. Chữ trong truyện thường viết hoa hết: viết bản dịch hoa thường bình thường. Giữ nguyên tên riêng, không để sót câu tiếng Anh."
+            }
             _ => {
-                "Tự động nhận diện ngôn ngữ gốc (Nhật/Hàn/Trung) và dịch sang tiếng Việt tự nhiên, không để sót chữ gốc (Kana/Hangul/Hán tự)."
+                "Tự động nhận diện ngôn ngữ gốc (Nhật/Hàn/Trung/Anh) và dịch sang tiếng Việt tự nhiên, không để sót chữ gốc (Kana/Hangul/Hán tự)."
             }
         };
         lines.push(format!(
@@ -721,6 +725,9 @@ pub fn build_vision_api_prompts(req: &VisionPromptRequest) -> VisionPromptResult
                 }
                 "zh" => {
                     "Dịch thoại manhua tự nhiên (hiện đại hoặc Hán-Việt mượt cho cổ trang/tu tiên), KHÔNG để sót chữ Hán hay pinyin."
+                }
+                "en" => {
+                    "Dịch thoại truyện tiếng Anh tự nhiên, tự chọn xưng hô theo quan hệ và giữ nhất quán theo từng cặp nhân vật, giữ nguyên tên riêng, KHÔNG để sót câu tiếng Anh."
                 }
                 _ => {
                     "Dịch tự nhiên sang tiếng Việt, nhất quán xưng hô theo từng cặp nhân vật, KHÔNG để sót chữ gốc (Kana/Hangul/Hán tự)."

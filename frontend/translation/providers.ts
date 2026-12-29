@@ -1,4 +1,5 @@
 import { readGlossary } from './glossary.js';
+import { languageOfPage } from '../ocr/source-scripts.js';
 import { t } from '../i18n.js';
 import { detectLayout } from '../page-worker/japanese-page.js';
 import {
@@ -142,7 +143,7 @@ export async function translateGoogleText(
     query = query.replaceAll(value, key);
     replacements.push([key, translated]);
   }
-  const sl = sourceLang === 'auto' ? 'auto' : sourceLang === 'zh' ? 'zh-CN' : sourceLang === 'ko' ? 'ko' : 'ja';
+  const sl = sourceLang === 'zh' ? 'zh-CN' : sourceLang;
   const url = new URL('https://translate.googleapis.com/translate_a/single');
   url.search = new URLSearchParams({ client: 'gtx', sl, tl: target, dt: 't', q: query }).toString();
   let response: Response | undefined;
@@ -206,7 +207,7 @@ async function translateTogether(
 /** Translates every region on its own, four at a time, or a whole page `together`. A retry with the same `translations` asks only for the rest. */
 export async function translateWithGoogle(
   regions: readonly DetectedLayoutEntry[],
-  { target, guide, sourceLang = 'ja', progress, translations = new Map(), signal, together = false }: {
+  { target, guide, sourceLang: chosen = 'ja', progress, translations = new Map(), signal, together = false }: {
     target: TargetLanguage;
     guide?: string;
     sourceLang?: SourceLanguage;
@@ -217,6 +218,8 @@ export async function translateWithGoogle(
     together?: boolean;
   },
 ): Promise<DialogueEntry[]> {
+  await editorCore();
+  const sourceLang = languageOfPage(chosen, regions);
   const entries: DialogueEntry[] = new Array(regions.length);
   let nextIndex = 0;
   let finished = 0;

@@ -25,7 +25,7 @@ export type TextShape = '' | 'block' | 'ellipse' | 'diamond';
 export type CleanupMode = 'all' | 'typeset';
 /** `fast` finds and covers text as the Companion does. `safe` is only in saved chapters. */
 export type CleanupStrategy = 'safe' | 'koharu' | 'medium' | 'fast';
-export type SourceLanguage = 'ja' | 'ko' | 'zh' | 'auto';
+export type SourceLanguage = 'ja' | 'ko' | 'zh' | 'en' | 'auto';
 export type TargetLanguage = 'vi' | 'en' | 'es' | 'pt' | 'id' | 'fr' | 'de' | 'it';
 export type ReadingOrder = 'rtl' | 'ltr';
 

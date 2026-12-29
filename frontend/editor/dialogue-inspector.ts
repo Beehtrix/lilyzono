@@ -1,6 +1,7 @@
 import { localize, onUiLanguageChange, t, tf } from '../i18n.js';
 import { QUICK_PRONOUN_PAIRS } from '../translation/pronoun-memory.js';
 import { hasBlockGeometry, identifyBlocks, sceneBlock } from '../project/image-scene.js';
+import { languageOfPage } from '../ocr/source-scripts.js';
 import { freeTextOcrFlags } from '../quality/quality-check.js';
 import { maybeById } from '../types/dom.js';
 import {
@@ -13,6 +14,7 @@ import {
   type NormalizedBox,
   type PageHistory,
   type PageState,
+  type SourceLanguage,
   type TextShape,
 } from '../types/domain.js';
 import {
@@ -26,6 +28,13 @@ import {
 } from '../lettering/preset-fonts.js';
 
 const initialBox = asNormalizedBox({ left: 0.25, top: 0.4, right: 0.75, bottom: 0.6 });
+const SOURCE_LABELS: Record<SourceLanguage, [string, string]> = {
+  ja: ['dyn.inspector.srcJa', 'Chữ Nhật'],
+  ko: ['dyn.inspector.srcKo', 'Chữ Hàn'],
+  zh: ['dyn.inspector.srcZh', 'Chữ Trung'],
+  en: ['dyn.inspector.srcEn', 'Chữ Anh'],
+  auto: ['dyn.inspector.srcAuto', 'Chữ gốc'],
+};
 const labelDefs = {
   font: ['dyn.inspector.styleFont', 'Font của vùng'],
   size: ['dyn.inspector.styleSize', 'Cỡ chữ (px)'],
@@ -408,22 +417,8 @@ export function createDialogueInspector(
   const coordsBadge = element('small');
   coordsBadge.className = 'dialogue-coords';
   headRow.append(heading, coordsBadge);
-  const sourceLang =
-    page.sourceLang === 'ko'
-      ? 'ko'
-      : page.sourceLang === 'zh'
-        ? 'zh'
-        : page.sourceLang === 'auto'
-          ? ''
-          : 'ja';
-  const sourceLabelKey: [string, string] =
-    page.sourceLang === 'ko'
-      ? ['dyn.inspector.srcKo', 'Chữ Hàn']
-      : page.sourceLang === 'zh'
-        ? ['dyn.inspector.srcZh', 'Chữ Trung']
-        : page.sourceLang === 'auto'
-          ? ['dyn.inspector.srcAuto', 'Chữ gốc']
-          : ['dyn.inspector.srcJa', 'Chữ Nhật'];
+  const sourceLang = languageOfPage(page.sourceLang, page.entries);
+  const sourceLabelKey = SOURCE_LABELS[sourceLang];
   const retranslateBubble = onRetranslateEntry ? button(t('dyn.inspector.retranslate', 'Dịch lại'), 'dialogue_retranslate') : null;
   const pronounSelect = onRetranslateEntry ? element('select') : null;
   const retranslatePronounBtn = onRetranslateEntry
@@ -1089,7 +1084,7 @@ export function createDialogueInspector(
     label.className = 'dialogue-line-label';
     const source = element('textarea');
     source.className = 'dialogue-source';
-    source.lang = sourceLang;
+    source.lang = sourceLang === 'auto' ? '' : sourceLang;
     const translation = element('textarea');
     translation.className = 'dialogue-translation';
     translation.lang = page.language;
@@ -1129,7 +1124,7 @@ export function createDialogueInspector(
       lines = state.entries.map((_, i) => createLine(i));
       list.replaceChildren(...lines.map(line => line.row));
     }
-    const flags = page.ocr && (sourceLang === 'ja' || page.sourceLang === 'auto') &&
+    const flags = page.ocr && sourceLang === 'ja' &&
       state.entries.some(entry => entry.kind === 'free_text') ? freeTextOcrFlags(state.entries) : [];
     for (const [i, entry] of state.entries.entries()) {
       const { row, pick, label, source, translation } = lines[i];

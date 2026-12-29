@@ -11,7 +11,7 @@ New here? The **Quick guide** opens on the first start and walks through a pract
 ## Translate a chapter
 
 1. **Open the pages.** Choose **Pick images / CBZ**, drop files on the window or paste a picture with `Ctrl+V`. Studio opens images, PDF, CBZ and ZIP, up to 120 pages at a time.
-2. **Choose the translator** by clicking the model name at the top of the window. In the **Config** tab, set the language the comic is in (**From**), **Translate to** and the reading order.
+2. **Choose the translator** by clicking the model name at the top of the window. In the **Config** tab, set **Translate to** and the reading order. **From** is on **Auto**: the app tells Japanese, Korean, Chinese and English pages apart by reading them. Choose the language yourself when it is wrong about a page, for example one with very little text.
 3. **Try one page.** With **All pages** off, choose **Translate & Typeset**. Studio finds and reads the text, removes it, translates it and letters the page.
 4. **Do the rest.** Turn on **All pages** and choose **Translate & Typeset** again. Finished pages are skipped.
 5. **Read** shows the pages full screen on black. `Esc` returns to the Studio.
@@ -35,11 +35,11 @@ An image taller than 3,000 px and more than 2.5 times as tall as it is wide is s
 
 | Translator | Reads | Translates to |
 | --- | --- | --- |
-| Google Translate, ChatGPT, API key | Japanese, Korean, Chinese | Vietnamese, English, Spanish, Portuguese (Brazil), Indonesian, French, German, Italian |
-| Index-Translate 9B | Japanese, Korean, Chinese | Vietnamese, English |
-| Hy-MT3 1.8B | Japanese | Vietnamese or English |
+| Google Translate, ChatGPT, API key | Japanese, Korean, Chinese, English | Vietnamese, English, Spanish, Portuguese (Brazil), Indonesian, French, German, Italian |
+| Index-Translate 9B | Japanese, Korean, Chinese, English | Vietnamese, English |
+| Hy-MT3 1.8B | Japanese; English for → Vietnamese | Vietnamese or English |
 | JVR 7 Lite, JVR 9 Quality, JVR 7 | Japanese | Vietnamese |
-| Your own translation | Japanese, Korean, Chinese | The same eight languages as Google Translate |
+| Your own translation | Japanese, Korean, Chinese, English | The same eight languages as Google Translate |
 
 - **Google Translate** needs no key. It receives the text.
 - **ChatGPT** needs no key: choose it in the list, or press **Continue with ChatGPT** in the **Agent** tab, and sign in on OpenAI's page. It uses your ChatGPT plan. Signing in makes it the translator; the list at the top of the window changes that at any time. If OpenAI's page says that your organization restricts this app or does not let you agree, choose a personal account or workspace there; for a work or school account an administrator allows it under **Global Admin Console → External access → All Open Source Software (OSS) → Use ChatGPT plan**.
@@ -114,7 +114,7 @@ Type a title and press Enter.
 
 **About the comic** comes first: the comics with that name, with their authors, genres, year and status. Open one for a short summary and links to the sites where its publisher shows it, such as Shonen Jump+ or MANGA Plus. When the publisher has single chapters online, they are listed by language. The links open in your browser, and nothing is downloaded from there.
 
-For an original in Japanese, Korean or Chinese, click **Read translated**: the app opens that page in your browser, and the **Companion** finds the window and translates the text on the page, also when you go to another chapter in the same window. If it has not found the window after 30 seconds, it shows the list of windows for you to choose from. The Companion does not read English, so English chapters only have a link.
+For chapters in Japanese, Korean, Chinese or English, click **Read translated**: the app opens that page in your browser, and the **Companion** finds the window and translates the text on the page, also when you go to another chapter in the same window. If it has not found the window after 30 seconds, it shows the list of windows for you to choose from. The Companion does not read English, so English chapters only have a link.
 
 Official sites with chapters to read come first, with their languages; sites that only sell volumes or tell about the comic are listed apart, below. The facts and links come from [MangaDex](https://mangadex.org) and [AniList](https://anilist.co), and the summary from Wikipedia (CC BY-SA 4.0). The app passes on only links to publishers and shops it knows. Some chapters have to be paid for or do not open in every country, and many comics have no link to single chapters.
 

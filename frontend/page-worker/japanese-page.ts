@@ -183,7 +183,8 @@ async function recognizeLayout(
     !detector && !cpuOnly && sourceLang === 'ja' && rtl && recognize === true && reviewStartedAt === undefined && sfxMode !== 'keep'
       ? runWorker('ocr-layout', image, onProgress, false, signal)
       : runWorker('layout', { image, rtl, recognize, reviewStartedAt, sfxMode, ...extraLang, ...layoutOptions }, onProgress, false, signal);
-  const detected = await nativeText(image);
+  // The browser does not tell the language of what it reads.
+  const detected = sourceLang === 'auto' ? null : await nativeText(image);
   if (!detected?.length) return fallback();
   const { native } =
     sourceLang !== 'ja'
@@ -195,8 +196,8 @@ async function recognizeLayout(
       ? 'Đang ghép chữ Hàn đọc từ trình duyệt với vùng thoại…'
       : sourceLang === 'zh'
         ? 'Đang ghép chữ Trung đọc từ trình duyệt với vùng thoại…'
-        : sourceLang === 'auto'
-          ? 'Đang ghép chữ đọc từ trình duyệt với vùng thoại…'
+        : sourceLang === 'en'
+          ? 'Đang ghép chữ Anh đọc từ trình duyệt với vùng thoại…'
           : 'Đang ghép chữ Nhật đọc từ trình duyệt với vùng thoại…',
   );
   // OCR boxes do not carry instance masks. Do not silently substitute them if

@@ -1,10 +1,13 @@
-//! WASM bindings for `lilyzono_pipeline::evidence`.
+//! WASM bindings for `lilyzono_pipeline::evidence` and `ocr::language`.
 //!
 //! Texts are concatenated into `prepare_evidence_text` as UTF-8 bytes, and
 //! each reading's `[byte_len, confidence]` pair goes into
 //! `prepare_evidence_reads`.
 
-use lilyzono_pipeline::evidence::{self, ConfirmOptions, Read, SceneOptions, TextKind};
+use lilyzono_pipeline::{
+    evidence::{self, ConfirmOptions, Read, SceneOptions, TextKind},
+    ocr::{language, native::SourceLang},
+};
 use std::cell::RefCell;
 
 #[derive(Default)]
@@ -69,6 +72,59 @@ pub extern "C" fn prepare_evidence_reads(count: usize) -> *mut f64 {
         s.meta.resize(count.saturating_mul(2), 0.0);
         s.meta.as_mut_ptr()
     })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn japanese_page(after_japanese: bool) -> bool {
+    with_reads(|reads| language::japanese_page(reads, after_japanese))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn english_page() -> bool {
+    with_reads(language::english_page)
+}
+
+/// Whether the one reading is English to translate.
+#[unsafe(no_mangle)]
+pub extern "C" fn readable_english() -> bool {
+    with_reads(|reads| reads.first().is_some_and(language::readable_english))
+}
+
+/// Whether the one reading, a line of an English region, is part of the drawing.
+#[unsafe(no_mangle)]
+pub extern "C" fn stray_english_line() -> bool {
+    with_reads(|reads| reads.first().is_some_and(language::stray_english_line))
+}
+
+/// Whether the one reading is speech rather than a sound effect.
+#[unsafe(no_mangle)]
+pub extern "C" fn spoken_english() -> bool {
+    with_reads(|reads| reads.first().is_some_and(language::spoken_english))
+}
+
+/// The number of the language the texts are in, as in `SourceLang::from_code`,
+/// or -1 when they do not tell.
+#[unsafe(no_mangle)]
+pub extern "C" fn language_of_lines() -> i32 {
+    with_reads(|reads| language::of_lines(reads.iter().map(|read| read.text)))
+        .map_or(-1, |found| found.code() as i32)
+}
+
+/// The same for readings by the reader for Japanese, which tell with less
+/// certainty.
+#[unsafe(no_mangle)]
+pub extern "C" fn language_of_japanese_reads() -> i32 {
+    with_reads(language::of_japanese_reads).map_or(-1, |found| found.code() as i32)
+}
+
+/// Joins the texts, the lines of a region, and leaves the result at
+/// `ocr_text_output`. Returns its length in bytes.
+#[unsafe(no_mangle)]
+pub extern "C" fn join_text_lines(source: u32) -> usize {
+    let source = SourceLang::from_code(source).unwrap_or(SourceLang::Ja);
+    super::ocr::put_text(with_reads(|reads| {
+        language::join_lines(reads.iter().map(|read| read.text), source)
+    }))
 }
 
 #[unsafe(no_mangle)]

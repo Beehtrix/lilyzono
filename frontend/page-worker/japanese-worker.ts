@@ -3,13 +3,13 @@ import { env as visionEnv } from 'onnxruntime-web';
 import { type DetectedLayoutEntry, type SourceLanguage } from '../types/domain.js';
 import { type JapaneseWorkerRequest, type JapaneseWorkerResponse, type WorkerScope } from '../types/worker.js';
 import { reportModelDownloads } from '../models/model-fetch.js';
-import { recognizeCjkRegions } from '../ocr/cjk-ocr.js';
 import { comicLayout } from '../detection/comic-layout.js';
 import { expectLayout, koharuLayout } from '../detection/koharu-layout.js';
-import { beginReading, JAPANESE, recognizeRegions } from '../ocr/manga-ocr.js';
+import { beginReading } from '../ocr/manga-ocr.js';
 import { spokenOutsideBalloon } from '../ocr/japanese-evidence.js';
 import { pageCanvas } from '../ocr/ocr-image.js';
-import { hasSourceScript } from '../ocr/source-scripts.js';
+import { expectsJapanese, readIn, sourceText } from '../ocr/page-language.js';
+import { spokenEnglish } from '../ocr/source-scripts.js';
 import { visionThreads } from '../models/vision-runtime.js';
 
 const workerSelf = self as unknown as WorkerScope<JapaneseWorkerRequest, JapaneseWorkerResponse>;
@@ -45,35 +45,24 @@ async function readPage(
 ): Promise<DetectedLayoutEntry[]> {
   const legacy = detector === 'legacy' ? await pageCanvas(blob) : undefined;
   // This detector gives lines without a balloon the label of sound effects.
-  const speech = legacy && recognize && sfxMode === 'keep' && sourceLang === 'ja';
+  const speech = legacy && recognize && sfxMode === 'keep' && sourceLang !== 'ko' && sourceLang !== 'zh';
+  const japaneseFirst = sourceLang === 'ja' || (sourceLang === 'auto' && expectsJapanese());
   let reading: ReturnType<typeof beginReading> | undefined;
   const layout = legacy
     ? await comicLayout(legacy, rtl, progress, reviewStartedAt, speech ? 'speech' : sfxMode, cpuOnly, picture,
-      recognize && sourceLang === 'ja' ? async regions => { await (reading = beginReading(legacy, regions, progress, cpuOnly)); } : undefined)
+      recognize && japaneseFirst ? async regions => { await (reading = beginReading(legacy, regions, progress, cpuOnly)); } : undefined)
     : (await koharuLayout(blob, rtl, progress, cpuOnly)).filter(entry => sfxMode !== 'keep' || entry.label !== 1);
   if (!recognize) return layout;
   const image = legacy ?? await pageCanvas(blob);
-  if (sourceLang !== 'ja') {
-    const texts = await recognizeCjkRegions(image, layout, sourceLang, progress, recognizeRegions);
-    return layout.map((entry, i) => ({
-      ...entry,
-      ja: hasSourceScript(texts[i], sourceLang) ? texts[i] : '',
-    }));
+  const { language, reads, texts } = await readIn(image, layout, sourceLang, () => (reading ??= beginReading(image, layout, progress, cpuOnly)), progress);
+  if (!speech) {
+    const found = await texts();
+    return layout.map((entry, i) => ({ ...entry, ja: found[i] }));
   }
-  const readings = await (reading ?? beginReading(image, layout, progress, cpuOnly));
-  if (speech) {
-    const reads = await readings.surest();
-    return layout.flatMap((entry, i) => {
-      if (entry.kind !== 'dialogue' && !spokenOutsideBalloon(reads[i])) return [];
-      const { text } = reads[i];
-      return [{ ...entry, kind: 'dialogue' as const, ja: JAPANESE.test(text) ? text : '' }];
-    });
-  }
-  const texts = await readings.texts();
-  return layout.map((entry, i) => ({
-    ...entry,
-    ja: JAPANESE.test(texts[i]) ? texts[i] : '',
-  }));
+  const spoken = language === 'ja' ? spokenOutsideBalloon : language === 'en' ? spokenEnglish : () => false;
+  const found = await reads();
+  return layout.flatMap((entry, i) => entry.kind === 'dialogue' || spoken(found[i])
+    ? [{ ...entry, kind: 'dialogue' as const, ja: sourceText(found[i], language) }] : []);
 }
 
 workerSelf.onmessage = async ({ data }) => {
@@ -119,15 +108,10 @@ workerSelf.onmessage = async ({ data }) => {
         data.input.picture,
       );
     } else if (data.type === 'ocr-regions') {
-      const pageImg = await pageCanvas(data.input.image);
-      const sourceLang = data.input.sourceLang ?? 'ja';
-      if (sourceLang !== 'ja') {
-        const texts = await recognizeCjkRegions(pageImg, data.input.regions, sourceLang, progress, recognizeRegions);
-        result = texts.map(text => (hasSourceScript(text, sourceLang) ? text : ''));
-      } else {
-        const texts = await recognizeRegions(pageImg, data.input.regions, progress);
-        result = texts.map(text => (JAPANESE.test(text) ? text : ''));
-      }
+      const { image: page, regions, sourceLang = 'ja' } = data.input;
+      const image = await pageCanvas(page);
+      let reading: ReturnType<typeof beginReading> | undefined;
+      result = await (await readIn(image, regions, sourceLang, () => (reading ??= beginReading(image, regions, progress)), progress)).texts();
     } else {
       throw new Error('Chế độ xử lý ảnh không hợp lệ.');
     }

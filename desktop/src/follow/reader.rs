@@ -30,7 +30,9 @@ const SETTLED: Duration = Duration::from_secs(2);
 /// The languages the companion can read.
 pub(super) fn language(code: &str) -> Option<&'static str> {
     let main = code.split('-').next()?;
-    ["ja", "ko", "zh"].into_iter().find(|known| *known == main)
+    ["ja", "ko", "zh", "en"]
+        .into_iter()
+        .find(|known| *known == main)
 }
 
 /// A window as far as it matters here, front first in a list.
@@ -257,7 +259,8 @@ mod tests {
     fn only_languages_that_can_be_read_are_accepted() {
         assert_eq!(language("ja"), Some("ja"));
         assert_eq!(language("zh-hk"), Some("zh"));
-        assert_eq!(language("en"), None);
+        assert_eq!(language("en"), Some("en"));
+        assert_eq!(language("fr"), None);
         assert_eq!(language(""), None);
     }
 
@@ -303,7 +306,7 @@ mod tests {
         let follower = Follower::new(|_| {});
         for query in [
             "url=https%3A%2F%2Fexample.org%2F1&language=ja&lang=vi",
-            "url=https%3A%2F%2Fshonenjumpplus.com%2F1&language=en&lang=vi",
+            "url=https%3A%2F%2Fshonenjumpplus.com%2F1&language=fr&lang=vi",
             "language=ja&lang=vi",
         ] {
             let refused = follower.handle("POST", "/read", query, vec![]);

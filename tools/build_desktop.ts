@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { buildRelease } from './rust_release.ts';
 import './fetch_app_fonts.ts';
+import './fetch_ocr_models.ts';
 import './fetch_speech_models.ts';
 
 buildRelease(['--release', '-p', 'lilyzono-desktop', '--target-dir', 'target'], 'target/release/Lilyzono.exe');

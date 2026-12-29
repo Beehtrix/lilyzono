@@ -1,5 +1,5 @@
 import { t } from '../i18n.js';
-import { type ApiKeyConfig, type ApiKeyProvider } from '../types/domain.js';
+import { type ApiKeyConfig, type ApiKeyProvider, type SourceLanguage } from '../types/domain.js';
 import { chatGptModels, chatGptProblems } from '../agent/native-agent.js';
 
 export type ApiModelOption = { id: string; label: string };
@@ -268,3 +268,7 @@ export function isVisionCapableApiConfig(config: Pick<ApiKeyConfig, 'provider' |
   }
   return false;
 }
+
+/** Whether the model reads the page itself. Its reading of Korean and Chinese is better than the app's own. */
+export const readsPicture = (sourceLang: SourceLanguage, config: ApiKeyConfig): boolean =>
+  (sourceLang === 'ko' || sourceLang === 'zh') && isVisionCapableApiConfig(config);

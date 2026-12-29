@@ -41,7 +41,7 @@ function load(overrides = {}) {
     '../page-worker/japanese-page.js': {
       async readJapaneseLayout(...args) {
         calls.push(['ocr', ...args]);
-        return overrides.readLayout ? overrides.readLayout() : [text('안녕'), text('かな'), text('  ')];
+        return overrides.readLayout ? overrides.readLayout() : [text('안녕'), text(''), text('  ')];
       },
       async cleanJapanesePage(...args) {
         calls.push(['clean', ...args]);
@@ -183,8 +183,8 @@ test('lettering follows the font-fitting setting of Studio', async () => {
   assert.equal(keepScreentone, false);
 });
 
-test('no text in the configured source script skips translation and cleanup', async () => {
-  const ui = load({ readLayout: () => [text('ASCII'), text('かな'), text('  ')] });
+test('a page without text in the source language skips translation and cleanup', async () => {
+  const ui = load({ readLayout: () => [text(''), text('  ')] });
   assert.equal(await ui.translate(), null);
   assert.deepEqual(ui.calls.map(([name]) => name), ['ocr']);
 });

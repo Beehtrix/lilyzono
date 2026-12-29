@@ -5,7 +5,7 @@ const {runInNewContext}=require('node:vm');
 const {transformSync}=require('esbuild');
 const {bundleFrontend}=require('../helpers/bundle-frontend.cts');
 
-const probes=runInNewContext(bundleFrontend("export {setEditorCore} from './core/wasm.js'; export {insertInReadingOrder,keepOwnBoxes} from './cleanup/probes.js'; export {completedStages,matchesLayoutSettings} from './quality/quality-check.js';")+'\nfrontend',{TextEncoder,TextDecoder});
+const probes=runInNewContext(bundleFrontend("export {setEditorCore} from './core/wasm.js'; export {insertInReadingOrder,keepOwnBoxes} from './cleanup/probes.js'; export {completedStages,matchesLayoutSettings} from './quality/quality-check.js'; export {languageOfPage} from './ocr/source-scripts.js';")+'\nfrontend',{TextEncoder,TextDecoder});
 probes.setEditorCore(new WebAssembly.Instance(new WebAssembly.Module(readFileSync('dist/site/assets/koharu-page.wasm')),{canvas:{measure:()=>0}}).exports);
 
 function sessionHarness(result={overlay:new Blob(),skipped:[],added:[],rejected:[]},maskless=[],others={}) {
@@ -21,6 +21,9 @@ function sessionHarness(result={overlay:new Blob(),skipped:[],added:[],rejected:
     '../core/picture-blob.js':{pictureBlob:async()=>new Blob()},
     '../cleanup/probes.js':probes,
     '../quality/quality-check.js':probes,
+    '../ocr/source-scripts.js':probes,
+    '../translation/japanese-only.js':{refuseLanguage(){}},
+    '../translation/api-providers.js':{readsPicture:lang=>lang==='ko'||lang==='zh'},
     '../page-worker/japanese-page.js':{cleanJapanesePage:cleanup,recognizeImageScene:async({entries,ids})=>{readCalls.push([Array.from(ids),entries.length]);return entries.filter(e=>ids.includes(e.id)).map(e=>({id:e.id,text:'đọc '+e.id}));},detectLayout:async(...args)=>{layoutCalls.push(args);return [entry('dialogue','はい',''),entry('free_text','ゴ','')];}, runSceneStage:async(stage,input)=>{
       stageCalls.push({stage,input});
       return input.entries.filter(e=>input.ids.includes(e.id)).map(e=>maskless.includes(e.id)?{id:e.id,geometry:sceneModule.exports.blockGeometry(e),status:'needs-mask'}:({id:e.id,geometry:JSON.stringify([e.source,e.balloon,e.panel,e.polygon,e.kind]),mask:{box:bounds,blob:new Blob()},...(stage==='inpaint'?{cleanup:{box:bounds,blob:new Blob()}}:{}),status:stage==='inpaint'?'cleaned':'detected'}));
@@ -360,7 +363,6 @@ test('a model that reads pictures translates the text of a scan, and reads a pag
     };
     const h=sessionHarness(undefined,[],{
       '../translation/pronoun-memory.js':{previousChapterPages:()=>[]},
-      '../translation/api-providers.js':{isVisionCapableApiConfig:()=>true},
       '../translation/api-key.js':{encodeBlobForVision:async()=>new Blob(),translatePageWithVisionApi:answer('picture'),translateWithApiKey:answer('text'),VisionUnsupportedError:class extends Error{}},
     });
     const session=h.createTypesetSession(),image=new Blob();

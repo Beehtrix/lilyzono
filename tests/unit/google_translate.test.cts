@@ -12,7 +12,7 @@ function load(fetch) {
   const { translateWithGoogle } = runInNewContext(bundle + ';frontend', {
     fetch, URL, URLSearchParams, AbortSignal, Error, TypeError,
     setTimeout: go => go(),
-    require: name => (name === '../i18n.js' ? { t: key => key } : {}),
+    require: name => (name === '../i18n.js' ? { t: key => key } : { editorCore: async () => ({}) }),
   });
   return translateWithGoogle;
 }

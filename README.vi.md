@@ -24,7 +24,7 @@
 - [**LilyDive**](#lilydive) thao tác trong app thay bạn khi bạn nói hoặc gõ điều cần làm.
 - [**Studio**](#studio) xóa chữ, dịch và dàn chữ cho một trang hoặc cả chương.
 
-App tìm chữ, xóa chữ và dàn chữ ngay trên máy bạn, không gửi ảnh đi đâu. Tải model xong thì các bước này chạy được khi không có mạng. Không bắt buộc có card NVIDIA. Truyện tiếng Nhật, Hàn hoặc Trung dịch được sang tiếng Việt, Anh, Tây Ban Nha, Bồ Đào Nha, Indonesia, Pháp, Đức hoặc Ý, tùy [bộ dịch](#bộ-dịch) bạn chọn.
+App tìm chữ, xóa chữ và dàn chữ ngay trên máy bạn, không gửi ảnh đi đâu. Tải model xong thì các bước này chạy được khi không có mạng. Không bắt buộc có card NVIDIA. Truyện tiếng Nhật, Hàn, Trung hoặc Anh dịch được sang tiếng Việt, Anh, Tây Ban Nha, Bồ Đào Nha, Indonesia, Pháp, Đức hoặc Ý, tùy [bộ dịch](#bộ-dịch) bạn chọn.
 
 Nếu thấy Lilyzono có ích, bạn tặng repo một sao để nhiều người đọc và dịch truyện tìm thấy app hơn.
 
@@ -133,14 +133,14 @@ Cách dùng từng phần có trong [hướng dẫn sử dụng](docs/guides/huo
 
 | Bộ dịch | Ngôn ngữ | Chạy ở đâu | Cần gì |
 | --- | --- | --- | --- |
-| Google Dịch | Nhật, Hàn, Trung → cả tám ngôn ngữ | Trực tuyến | Không cần key |
-| ChatGPT | Nhật, Hàn, Trung → cả tám ngôn ngữ | Trực tuyến | Đăng nhập bằng tài khoản ChatGPT của bạn. Dùng gói của bạn, không cần API Key |
-| Gemini, OpenAI, OpenRouter, DeepSeek, Groq, Claude hoặc máy chủ tương thích OpenAI | Nhật, Hàn, Trung → cả tám ngôn ngữ | Trực tuyến | API Key của bạn |
+| Google Dịch | Nhật, Hàn, Trung, Anh → cả tám ngôn ngữ | Trực tuyến | Không cần key |
+| ChatGPT | Nhật, Hàn, Trung, Anh → cả tám ngôn ngữ | Trực tuyến | Đăng nhập bằng tài khoản ChatGPT của bạn. Dùng gói của bạn, không cần API Key |
+| Gemini, OpenAI, OpenRouter, DeepSeek, Groq, Claude hoặc máy chủ tương thích OpenAI | Nhật, Hàn, Trung, Anh → cả tám ngôn ngữ | Trực tuyến | API Key của bạn |
 | JVR 9 Quality (chọn sẵn) | Nhật → Việt | Trên máy | Tải 6,7 GB, RAM 12 GB |
 | JVR 7 Lite | Nhật → Việt | Trên máy | Tải 4,2 GB, RAM 8 GB |
 | JVR 7 | Nhật → Việt | Trên máy | Tải 15,8 GB, RAM 24 GB |
 | Hy-MT3 1.8B | Nhật → Việt hoặc Anh | Trên máy | Tải 1,4 GB, RAM 8 GB |
-| Index-Translate 9B | Nhật, Hàn, Trung → Việt hoặc Anh | Trên máy | Tải 5,8 GB, RAM 16 GB |
+| Index-Translate 9B | Nhật, Hàn, Trung, Anh → Việt hoặc Anh | Trên máy | Tải 5,8 GB, RAM 16 GB |
 
 Tám ngôn ngữ là Việt, Anh, Tây Ban Nha, Bồ Đào Nha (Brazil), Indonesia, Pháp, Đức và Ý. Model trên máy tải một lần, khi dùng lần đầu.
 
@@ -153,7 +153,7 @@ Cần Windows 10 hoặc 11 bản 64-bit.
 3. **Mở** `Lilyzono.exe` trong thư mục vừa giải nén. Các tệp trong thư mục phải ở cùng nhau; muốn mở nhanh thì tạo lối tắt, đừng chuyển riêng `Lilyzono.exe`.
 4. Bản phát hành chưa ký số nên lần đầu Windows có thể hiện khung **"Windows protected your PC"** (**"Windows đã bảo vệ PC của bạn"**). Bấm **More info** (**Thêm thông tin**), rồi **Run anyway** (**Vẫn chạy**). Muốn chắc tệp không bị sửa, đối chiếu mã SHA-256 ở [trang phát hành](https://github.com/lilyzono-world/lilyzono/releases/latest) trước khi mở.
 
-Lần đầu mở, app hiện **Hướng dẫn** với một trang tập. Lần đầu quét thoại cần mạng để tải model; model tìm chữ và xóa chữ khoảng 380 MB, model đọc tiếng Nhật khoảng 130 MB; tiếng Hàn và tiếng Trung cần thêm model nhỏ hơn.
+Lần đầu mở, app hiện **Hướng dẫn** với một trang tập. Lần đầu quét thoại cần mạng để tải model; model tìm chữ và xóa chữ khoảng 380 MB, model đọc tiếng Nhật khoảng 130 MB; tiếng Hàn và tiếng Trung cần thêm model nhỏ hơn, model đọc tiếng Anh có sẵn trong app.
 
 **App không mở được?**
 

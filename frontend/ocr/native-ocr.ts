@@ -9,6 +9,7 @@ import {
   wasmF64,
   wasmU32,
 } from '../types/wasm.js';
+import { languageCode } from './source-scripts.js';
 
 let detector: TextDetector | undefined;
 const MAX_SIDE = 3000;
@@ -60,13 +61,6 @@ export async function assignNativeText(
   return pageJson(await editorCore(), PageJsonOp.OCR_ASSIGN, { detected, regions, rtl });
 }
 
-const SOURCE_LANG_CODE: Record<SourceLanguage, number> = {
-  ja: 0,
-  ko: 1,
-  zh: 2,
-  auto: 3,
-};
-
 export async function assignMultilangNativeText(
   detected: readonly NativeOcrDetectedBox[],
   regions: readonly DetectedLayoutEntry[],
@@ -112,7 +106,7 @@ export async function assignMultilangNativeText(
     coords[base + 3] = target.bottom;
   }
 
-  const count = core.native_ocr_assign(nDetected, nRegions, rtl ? 1 : 0, SOURCE_LANG_CODE[sourceLang]);
+  const count = core.native_ocr_assign(nDetected, nRegions, rtl ? 1 : 0, languageCode(sourceLang));
   if (count < 0 || count === 0xffff_ffff) {
     throw new Error('Dữ liệu OCR của trình duyệt không hợp lệ.');
   }

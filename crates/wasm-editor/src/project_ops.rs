@@ -753,6 +753,7 @@ mod tests {
         for (source, expected) in [
             ("ko", "ko"),
             ("zh", "zh"),
+            ("en", "en"),
             ("auto", "auto"),
             ("invalid", "ja"),
         ] {

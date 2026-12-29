@@ -313,15 +313,17 @@ export const EN_MESSAGES: Record<string, string> = {
   'Đang đọc {0} vùng chữ…': 'Reading {0} text regions…',
   'Đang tải bộ đọc chữ Hàn (PP-OCR)…': 'Downloading the Korean reader (PP-OCR)…',
   'Đang tải bộ đọc chữ Trung (PP-OCR)…': 'Downloading the Chinese reader (PP-OCR)…',
-  'Đang tự động nhận diện ngôn ngữ trang…': 'Detecting the page’s language…',
+  'Thiếu bộ đọc chữ Anh đi kèm app. Hãy giải nén lại bản tải về rồi mở app.':
+    'The English reader that comes with the app is missing. Extract the download again, then open the app.',
   'Đang đọc chữ Hàn': 'Reading Korean',
   'Đang đọc chữ Trung': 'Reading Chinese',
+  'Đang đọc chữ Anh': 'Reading English',
   '{0} vùng {1}/{2}…': '{0}, region {1}/{2}…',
   'Đang tải OCR chuyên đọc SFX và chữ trên hình (~122 MB lần đầu)…': 'Downloading the OCR for sound effects and text on artwork (~122 MB the first time)…',
   'Đang ghép chữ Hàn đọc từ trình duyệt với vùng thoại…': 'Matching the Korean text to its regions…',
   'Đang ghép chữ Trung đọc từ trình duyệt với vùng thoại…': 'Matching the Chinese text to its regions…',
   'Đang ghép chữ Nhật đọc từ trình duyệt với vùng thoại…': 'Matching the Japanese text to its regions…',
-  'Đang ghép chữ đọc từ trình duyệt với vùng thoại…': 'Matching the text to its regions…',
+  'Đang ghép chữ Anh đọc từ trình duyệt với vùng thoại…': 'Matching the English text to its regions…',
   'Đang nạp model tách nét chữ (~95 MB lần đầu)…': 'Loading the lettering model (~95 MB the first time)…',
   'Đang tách nét chữ, chữ cảnh và SFX trên GPU…': 'Isolating lettering, scene text and SFX on the GPU…',
   'Đang tách nét chữ, chữ cảnh và SFX…': 'Isolating lettering, scene text and SFX…',
@@ -388,6 +390,7 @@ export const EN_MESSAGES: Record<string, string> = {
   'API {0} ({1}) đang chỉnh lại xưng hô / câu thoại…': 'API {0} ({1}) is correcting pronouns and lines…',
   'chữ Hàn': 'Korean text',
   'chữ Trung': 'Chinese text',
+  'chữ Anh': 'English text',
   'chữ gốc': 'original text',
   'chữ Nhật': 'Japanese text',
   'API ({0}) trả bản dịch thiếu câu, lặp từ, còn {1} hoặc lặp trang trước. Bấm Dịch tiếp để thử lại.':
@@ -430,8 +433,8 @@ export const EN_MESSAGES: Record<string, string> = {
   '{0} đang dịch…': '{0} is translating…',
   '{0} đang dịch lại trang này…': '{0} is translating this page again…',
   'GPU không hoàn tất được bản dịch. Đang thử lại cùng model trên CPU…': 'The GPU could not finish the translation. Trying the same model on the CPU…',
-  '{0} chỉ hỗ trợ truyện tiếng Nhật (Manga). Với truyện Hàn (Manhwa) hoặc Trung (Manhua), hãy chọn Google Dịch, API Key hoặc Index-Translate 9B.':
-    '{0} supports Japanese manga only. For Korean manhwa or Chinese manhua, choose Google Translate, an API key or Index-Translate 9B.',
+  '{0} chỉ hỗ trợ truyện tiếng Nhật (Manga). Với truyện Hàn, Trung hoặc Anh, hãy chọn Google Dịch, API Key hoặc Index-Translate 9B.':
+    '{0} supports Japanese manga only. For Korean, Chinese or English comics, choose Google Translate, an API key or Index-Translate 9B.',
   '{0} chỉ dịch Nhật sang tiếng Việt.': '{0} translates Japanese into Vietnamese only.',
   'Hy-MT3 chỉ dịch Nhật sang English.': 'Hy-MT3 translates Japanese into English only.',
   'Hy-MT3 → Việt': 'Hy-MT3 → Vietnamese',

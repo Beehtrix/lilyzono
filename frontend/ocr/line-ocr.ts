@@ -6,15 +6,11 @@ import { requireOffscreen2d } from '../types/dom.js';
 import {
   type DetectedLayoutEntry,
   type NormalizedBox,
+  type OcrEvidenceRead,
   type ProgressCallback,
-  type SourceLanguage,
 } from '../types/domain.js';
 import { wasmF32, wasmF64, wasmU32, wasmU8 } from '../types/wasm.js';
-
-import {
-  hasSourceScript,
-  KANA_SCRIPT,
-} from './source-scripts.js';
+import { joinTextLines, languageCode, strayEnglishLine } from './source-scripts.js';
 
 const KO_REC_ONNX_URL =
   'https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/languages/korean/rec.onnx';
@@ -26,7 +22,27 @@ const ZH_REC_ONNX_URL =
 const ZH_REC_DICT_URL =
   'https://huggingface.co/deepghs/paddleocr/resolve/e7bd63d9c674c96bd4fdab435af0efb383919c18/rec/ch_PP-OCRv4_rec/dict.txt';
 
-type CjkRecLang = 'ko' | 'zh';
+/** Bundled with the app: an address of Studio itself. */
+const bundled = (file: string): string => new URL(`/assets/ocr/${file}`, self.location.origin).href;
+
+/** The languages read line by line. Japanese has a reader of its own, in manga-ocr.ts. */
+export type LineLanguage = 'ko' | 'zh' | 'en';
+
+const READING: Record<LineLanguage, string> = { ko: 'Đang đọc chữ Hàn', zh: 'Đang đọc chữ Trung', en: 'Đang đọc chữ Anh' };
+
+/** The model and its dictionary. */
+async function modelFiles(lang: LineLanguage): Promise<[ArrayBuffer, ArrayBuffer]> {
+  if (lang === 'en') {
+    return await Promise.all(['english.onnx', 'english.txt'].map(async file => {
+      const response = await fetch(bundled(file));
+      if (!response.ok) throw new Error('Thiếu bộ đọc chữ Anh đi kèm app. Hãy giải nén lại bản tải về rồi mở app.');
+      return response.arrayBuffer();
+    })) as [ArrayBuffer, ArrayBuffer];
+  }
+  return Promise.all(lang === 'ko'
+    ? [inferenceWeights(KO_REC_ONNX_URL), inferenceWeights(KO_REC_DICT_URL)]
+    : [inferenceWeights(ZH_REC_ONNX_URL), inferenceWeights(ZH_REC_DICT_URL)]);
+}
 
 interface PpOcrModel {
   session: InferenceSession;
@@ -34,7 +50,7 @@ interface PpOcrModel {
   outputName: string;
 }
 
-const modelCache = new Map<CjkRecLang, Promise<PpOcrModel>>();
+const modelCache = new Map<LineLanguage, Promise<PpOcrModel>>();
 
 // Splitting a region into lines, the model's input and the decoding are in
 // crates/pipeline (ocr::lines). This file draws the crops, runs the model and
@@ -60,23 +76,18 @@ function putPixels(rgba: Uint8ClampedArray): void {
 }
 
 /** Keeps a model's dictionary, one character per line, for {@link decodeLine}. */
-export function loadLineDictionary(bytes: Uint8Array, lang: CjkRecLang): number {
+export function loadLineDictionary(bytes: Uint8Array, lang: LineLanguage): number {
   putText(bytes);
-  return requireEditorCore().ocr_line_dictionary(lang === 'ko');
+  return requireEditorCore().ocr_line_dictionary(languageCode(lang));
 }
 
-async function getPpOcrModel(lang: CjkRecLang, progress?: ProgressCallback): Promise<PpOcrModel> {
+async function getPpOcrModel(lang: LineLanguage, progress: ProgressCallback): Promise<PpOcrModel> {
   const cached = modelCache.get(lang);
   if (cached) return cached;
 
   const task = (async () => {
-    progress?.(lang === 'ko' ? 'Đang tải bộ đọc chữ Hàn (PP-OCR)…' : 'Đang tải bộ đọc chữ Trung (PP-OCR)…');
-    const onnxUrl = lang === 'ko' ? KO_REC_ONNX_URL : ZH_REC_ONNX_URL;
-    const dictUrl = lang === 'ko' ? KO_REC_DICT_URL : ZH_REC_DICT_URL;
-    const [onnxBytes, dictBytes] = await Promise.all([
-      inferenceWeights(onnxUrl),
-      inferenceWeights(dictUrl),
-    ]);
+    if (lang !== 'en') progress(lang === 'ko' ? 'Đang tải bộ đọc chữ Hàn (PP-OCR)…' : 'Đang tải bộ đọc chữ Trung (PP-OCR)…');
+    const [onnxBytes, dictBytes] = await modelFiles(lang);
     await editorCore();
     loadLineDictionary(new Uint8Array(dictBytes), lang);
     const session = await InferenceSession.create(new Uint8Array(onnxBytes), {
@@ -97,10 +108,10 @@ async function getPpOcrModel(lang: CjkRecLang, progress?: ProgressCallback): Pro
 }
 
 /** The text in the model's output, logits or probabilities, and the mean confidence of its characters. */
-export function decodeLine(output: Float32Array, classes: number, lang: CjkRecLang): { text: string; confidence: number } {
+export function decodeLine(output: Float32Array, classes: number, lang: LineLanguage): { text: string; confidence: number } {
   const core = requireEditorCore();
   wasmF32(core, core.ocr_token_input(output.length), output.length).set(output);
-  const length = core.ocr_line_decode(lang === 'ko', classes);
+  const length = core.ocr_line_decode(languageCode(lang), classes);
   const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(wasmU8(core, core.ocr_text_output(), length));
   const count = core.ocr_line_kept_count();
   const kept = wasmU32(core, core.ocr_line_kept(), count * 2);
@@ -124,11 +135,11 @@ export function splitLines(
   rgba: Uint8ClampedArray,
   width: number,
   height: number,
-  lang: CjkRecLang,
+  lang: LineLanguage,
 ): { lines: LineImage[]; invert: boolean } {
   const core = requireEditorCore();
   putPixels(rgba);
-  const length = core.ocr_line_split(width, height, lang === 'ko');
+  const length = core.ocr_line_split(width, height, languageCode(lang));
   if (!length) throw new Error('Kích thước vùng chữ không khớp.');
   const values = wasmF64(core, core.ocr_line_images(), length);
   const lines: LineImage[] = [];
@@ -171,23 +182,6 @@ function drawLine(page: OffscreenCanvas, originX: number, originY: number, { wid
   return context.getImageData(0, 0, width, height);
 }
 
-/** Regions to read first when the language is unknown. */
-function languageSample(regions: readonly DetectedLayoutEntry[]): DetectedLayoutEntry[] {
-  const core = requireEditorCore();
-  const ptr = core.ocr_sample_input(regions.length);
-  const input = wasmF64(core, ptr, regions.length * 2);
-  regions.forEach(({ kind, source }, i) => {
-    input.set([kind === 'dialogue' ? 1 : 0, (source.right - source.left) * (source.bottom - source.top)], i * 2);
-  });
-  const count = core.ocr_language_sample();
-  return Array.from(wasmF64(core, ptr, count), index => regions[index]);
-}
-
-function isKorean({ text, confidence }: { text: string; confidence: number }): boolean {
-  putText(new TextEncoder().encode(text));
-  return !!requireEditorCore().ocr_is_korean(confidence);
-}
-
 function cropRegionBox(
   pageCanvasEl: OffscreenCanvas,
   source: NormalizedBox,
@@ -203,10 +197,10 @@ function cropRegionBox(
 
 async function recognizeSingleRegion(
   pageCanvasEl: OffscreenCanvas,
-  region: DetectedLayoutEntry,
+  region: Pick<DetectedLayoutEntry, 'source'>,
   model: PpOcrModel,
-  lang: CjkRecLang,
-): Promise<{ text: string; confidence: number }> {
+  lang: LineLanguage,
+): Promise<OcrEvidenceRead> {
   const cropped = cropRegionBox(pageCanvasEl, region.source);
   if (!cropped) return { text: '', confidence: 0 };
 
@@ -231,7 +225,7 @@ async function recognizeSingleRegion(
           throw new Error('Kết quả OCR không hợp lệ. Hãy tải lại trang rồi thử lại.');
         }
         const decoded = decodeLine(outTensor.data as Float32Array, classes, lang);
-        if (decoded.text) {
+        if (decoded.text && !(lang === 'en' && strayEnglishLine(decoded))) {
           lineTexts.push(decoded.text);
           confSum += decoded.confidence;
           confCount++;
@@ -244,60 +238,22 @@ async function recognizeSingleRegion(
     }
   }
 
-  const joined = lang === 'ko' ? lineTexts.join(' ').trim() : lineTexts.join('').trim();
-  const confidence = confCount > 0 ? confSum / confCount : 0;
-  return { text: joined, confidence };
+  return { text: joinTextLines(lineTexts, lang), confidence: confCount > 0 ? confSum / confCount : 0 };
 }
 
-/** Recognize text inside detected regions for Korean ('ko'), Chinese ('zh'), or 'auto'. */
-export async function recognizeCjkRegions(
+/** Reads the regions of a page in Korean, Chinese or English, each as one text. */
+export async function readLines(
   image: OffscreenCanvas,
-  regions: readonly DetectedLayoutEntry[],
-  sourceLang: 'ko' | 'zh' | 'auto',
+  regions: ReadonlyArray<Pick<DetectedLayoutEntry, 'source'>>,
+  lang: LineLanguage,
   progress: ProgressCallback,
-  fallbackJa?: (
-    image: OffscreenCanvas,
-    regions: DetectedLayoutEntry[],
-    progress: ProgressCallback,
-  ) => Promise<string[]>,
-): Promise<string[]> {
+): Promise<OcrEvidenceRead[]> {
   if (!regions.length) return [];
-
-  let resolved: SourceLanguage = sourceLang;
-  if (sourceLang === 'auto') {
-    await editorCore();
-    const sample = languageSample(regions);
-    progress('Đang tự động nhận diện ngôn ngữ trang…');
-    const koModel = await getPpOcrModel('ko', progress);
-    let korean = false;
-    for (const region of sample) {
-      if (isKorean(await recognizeSingleRegion(image, region, koModel, 'ko'))) korean = true;
-    }
-
-    if (korean) {
-      resolved = 'ko';
-    } else if (fallbackJa) {
-      const jaTexts = await fallbackJa(image, sample, () => {});
-      if (jaTexts.some(t => KANA_SCRIPT.test(t))) {
-        const allJa = await fallbackJa(image, [...regions], progress);
-        return allJa.map(text => (hasSourceScript(text, 'ja') ? text : ''));
-      }
-      resolved = 'zh';
-    } else {
-      resolved = 'zh';
-    }
+  const model = await getPpOcrModel(lang, progress);
+  const reads: OcrEvidenceRead[] = [];
+  for (const [index, region] of regions.entries()) {
+    progress(`${READING[lang]} vùng ${index + 1}/${regions.length}…`);
+    reads.push(await recognizeSingleRegion(image, region, model, lang));
   }
-
-  const cjkLang: CjkRecLang = resolved === 'ko' ? 'ko' : 'zh';
-  const model = await getPpOcrModel(cjkLang, progress);
-  const label = cjkLang === 'ko' ? 'Đang đọc chữ Hàn' : 'Đang đọc chữ Trung';
-  const results: string[] = new Array(regions.length);
-
-  for (let i = 0; i < regions.length; i++) {
-    progress(`${label} vùng ${i + 1}/${regions.length}…`);
-    const { text } = await recognizeSingleRegion(image, regions[i], model, cjkLang);
-    results[i] = hasSourceScript(text, cjkLang) ? text : '';
-  }
-
-  return results;
+  return reads;
 }

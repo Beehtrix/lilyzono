@@ -1,5 +1,13 @@
 # Release history
 
+## Unreleased — Comics in English, and a source language that finds itself
+
+- **English can be translated**, in Studio and the Companion, into Vietnamese and the other languages of the translator. The small model that reads it comes with the app. On 15 pages lettered in English for this test, 91 of 92 lines were found and 73 read without a mistake; most others differ in a capital, a space or a dot. Google Translate, ChatGPT, API keys and Index-Translate take English, and Hy-MT3 does when translating into Vietnamese; JVR reads only Japanese.
+- **From** is now on **Auto**. The app reads a page and tells whether it is Japanese, Korean, Chinese or English. On 51 Japanese pages of 800 × 1149, Auto gave the same texts and the same pictures to the pixel as choosing Japanese, in the same time: 0.5 seconds a page with Fast on an i7-13650HX with an RTX 4060 Laptop, without the time for translating. English, Korean and Chinese were told apart on 15, 9 and 18 pages made for the test. A language you chose earlier stays. Choose it yourself when Auto is wrong about a page, for example one with very little text.
+- **The Companion letters an English page in under a second** as well: 21 views of 1233 × 987 took 0.24 to 0.90 seconds on the same computer, without the time for translating; the first took 1.1.
+- **Ultra no longer fails on some pages** with "Could not refine the HighRes mask". It tried such a page three ways, for up to five minutes, and then gave up. It happened where the app had found faint letters inside a line it was already sure of.
+- With Ultra, a line of English on a coloured page can keep a word or two of the original. Fast found those lines whole on the same pages.
+
 ## [v0.14.0](https://github.com/lilyzono-world/lilyzono/tree/v0.14.0) — A page in about a second in Studio too
 
 - **Choose the speed** at the top of the **Config** tab. **Ultra** is the default and works as before. **Fast** finds text and covers it as the Companion does, and boxes, text and lettering stay editable. On 51 pages of 800 × 1149, with an i7-13650HX and an RTX 4060 Laptop and without the time for translating, Fast took 0.5 seconds a page and Ultra 3.7 when they were translated in a row; one page alone took about 1 and 4.5 seconds. On the processor alone it was 1.0 and 20 seconds, on 10 and 4 pages. Fast leaves a blur where text stood on the drawing. **Cleanup strategy** can only be chosen with Ultra.

@@ -24,7 +24,7 @@
 | [crates/xtask](../../crates/xtask/) | Commands for developers: the size limit of the WASM file (`wasm-budget`), Rust and TypeScript line counts (`lang-report`) and the Studio package for the Windows app (`studio-pack`) |
 | [site](../../site/) | Static source files of Studio (CSS, icons, fonts, licenses, `_headers`) |
 | `dist/` | Build output, not committed: `dist/site` (what `studio.pack` is made from), `dist/app-fonts` |
-| [desktop](../../desktop/) | The Windows app (Rust, tao + wry WebView2); `desktop/pages/` holds the TypeScript of the start screen and the update notice; `desktop/offline/` pins the web fonts that ship with Studio in `studio.pack` |
+| [desktop](../../desktop/) | The Windows app (Rust, tao + wry WebView2); `desktop/pages/` holds the TypeScript of the start screen and the update notice; `desktop/offline/` pins the web fonts and the model for reading English that ship with Studio in `studio.pack` |
 | [tools](../../tools/) | Building, packaging and preparing releases |
 | [tests](../../tests/) | Unit tests, browser tests, helpers and fixtures |
 | [docs](../README.md) | Architecture, guides, research and history |
@@ -45,7 +45,7 @@ Every folder in [frontend](../../frontend/) is one feature, with both its interf
 | [companion](../../frontend/companion/) | Companion: translating over another window and scanning a chapter |
 | [page-worker](../../frontend/page-worker/) | The worker that processes a whole page and what calls it: finding, reading and removing text |
 | [detection](../../frontend/detection/) | Finding balloons and text: HighRes, page layout, text outside balloons |
-| [ocr](../../frontend/ocr/) | Reading text: MangaOCR, Chinese and Korean, text outside balloons, the text reader built into the browser |
+| [ocr](../../frontend/ocr/) | Reading text: MangaOCR, Korean, Chinese and English line by line, finding a page's language, text outside balloons, the text reader built into the browser |
 | [cleanup](../../frontend/cleanup/) | Removing text: masks, paper, speed lines, LaMa |
 | [lettering](../../frontend/lettering/) | Lettering and fonts |
 | [translation](../../frontend/translation/) | Translating with an API, Google or a model on this computer; names and terms, forms of address, past lines of a series |

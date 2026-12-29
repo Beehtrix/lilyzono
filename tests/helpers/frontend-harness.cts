@@ -63,8 +63,9 @@ const bundle = bundleFrontend(`
     lineInput,
     loadLineDictionary,
     splitLines,
-  } from './ocr/cjk-ocr.js';
-  export { hasSourceScript } from './ocr/source-scripts.js';
+  } from './ocr/line-ocr.js';
+  export { hasSourceScript, joinTextLines, languageOfPage, readableEnglish, spokenEnglish, strayEnglishLine } from './ocr/source-scripts.js';
+  export { expectsJapanese, findPageLanguage } from './ocr/page-language.js';
   export { requireEditorCore } from './core/wasm.js';
   export { finishSceneText, loadSceneVocabulary, nextToken } from './ocr/scene-ocr.js';
   export { assignMultilangNativeText } from './ocr/native-ocr.js';
