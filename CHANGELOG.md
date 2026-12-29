@@ -1,6 +1,6 @@
 # Release history
 
-## Unreleased — Comics in English, and a source language that finds itself
+## [v0.15.0](https://github.com/lilyzono-world/lilyzono/tree/v0.15.0) — Comics in English, and a source language that finds itself
 
 - **English can be translated**, in Studio and the Companion, into Vietnamese and the other languages of the translator. The small model that reads it comes with the app. On 15 pages lettered in English for this test, 91 of 92 lines were found and 73 read without a mistake; most others differ in a capital, a space or a dot. Google Translate, ChatGPT, API keys and Index-Translate take English, and Hy-MT3 does when translating into Vietnamese; JVR reads only Japanese.
 - **From** is now on **Auto**. The app reads a page and tells whether it is Japanese, Korean, Chinese or English. On 51 Japanese pages of 800 × 1149, Auto gave the same texts and the same pictures to the pixel as choosing Japanese, in the same time: 0.5 seconds a page with Fast on an i7-13650HX with an RTX 4060 Laptop, without the time for translating. English, Korean and Chinese were told apart on 15, 9 and 18 pages made for the test. A language you chose earlier stays. Choose it yourself when Auto is wrong about a page, for example one with very little text.
