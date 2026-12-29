@@ -212,12 +212,6 @@ Ask questions and show finished pages in [Discussions](https://github.com/lilyzo
 
 Lilyzono stands on the work of others, above all [Koharu](https://github.com/koharu-rs/koharu) by Mayo Takanashi and contributors: its layout model finds the text and balloons, and parts of its layout, cleanup and PSD code are adapted here. The drawing is repaired with [LaMa Manga](https://huggingface.co/mayocream/lama-manga-onnx), and Japanese is read with [Manga OCR](https://huggingface.co/kha-white/manga-ocr-base) by Maciej Budyś and [Baberu OCR](https://huggingface.co/genshiai-daichi/baberu-ocr). [NOTICE.md](NOTICE.md) lists every model and library with its license.
 
-## License
-
-[Apache License 2.0](LICENSE) for original Lilyzono code. Third-party code, models, fonts and trademarks keep their own terms: see [NOTICE.md](NOTICE.md) and [site/licenses](site/licenses/). This is an independent project, not sponsored by NVIDIA or any publisher. Only process works you have the right to use.
-
-The version that runs in a browser, at [lilyzono.pages.dev](https://lilyzono.pages.dev/), is not developed in this repository.
-
 ## Contributors
 
 Thanks to everyone who has contributed code to Lilyzono:
@@ -228,3 +222,9 @@ Thanks to everyone who has contributed code to Lilyzono:
 <a href="https://github.com/vishalhabib99"><img src="https://avatars.githubusercontent.com/u/265632417?s=128&amp;v=4" width="64" height="64" alt="vishalhabib99" title="vishalhabib99"></a>
 <a href="https://github.com/jay23606"><img src="https://avatars.githubusercontent.com/u/4602056?s=128&amp;v=4" width="64" height="64" alt="jay23606" title="jay23606"></a>
 </p>
+
+## License
+
+[Apache License 2.0](LICENSE) for original Lilyzono code. Third-party code, models, fonts and trademarks keep their own terms: see [NOTICE.md](NOTICE.md) and [site/licenses](site/licenses/). This is an independent project, not sponsored by NVIDIA or any publisher. Only process works you have the right to use.
+
+The version that runs in a browser, at [lilyzono.pages.dev](https://lilyzono.pages.dev/), is not developed in this repository.

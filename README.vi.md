@@ -212,12 +212,6 @@ Hỏi đáp và khoe trang đã làm tại [Discussions](https://github.com/lily
 
 Lilyzono có được là nhờ công sức của nhiều người, trước hết là [Koharu](https://github.com/koharu-rs/koharu) của Mayo Takanashi và những người đóng góp: model bố cục của Koharu tìm chữ và bóng thoại, một phần mã dựng bố cục, xóa chữ và PSD ở đây chuyển thể từ Koharu. Nền tranh được vẽ lại bằng [LaMa Manga](https://huggingface.co/mayocream/lama-manga-onnx); chữ Nhật được đọc bằng [Manga OCR](https://huggingface.co/kha-white/manga-ocr-base) của Maciej Budyś và [Baberu OCR](https://huggingface.co/genshiai-daichi/baberu-ocr). [NOTICE.md](NOTICE.md) liệt kê từng model và thư viện kèm giấy phép.
 
-## Giấy phép
-
-Mã do Lilyzono viết phát hành theo [Apache License 2.0](LICENSE). Mã, model, font và nhãn hiệu của bên thứ ba giữ điều khoản riêng: xem [NOTICE.md](NOTICE.md) và [site/licenses](site/licenses/). Dự án độc lập, không do NVIDIA hay nhà xuất bản nào bảo trợ. Chỉ xử lý tác phẩm bạn có quyền sử dụng.
-
-Bản chạy trong trình duyệt ở [lilyzono.pages.dev](https://lilyzono.pages.dev/) không được phát triển trong repo này.
-
 ## Người đóng góp
 
 Cảm ơn những người đã góp mã cho Lilyzono:
@@ -228,3 +222,9 @@ Cảm ơn những người đã góp mã cho Lilyzono:
 <a href="https://github.com/vishalhabib99"><img src="https://avatars.githubusercontent.com/u/265632417?s=128&amp;v=4" width="64" height="64" alt="vishalhabib99" title="vishalhabib99"></a>
 <a href="https://github.com/jay23606"><img src="https://avatars.githubusercontent.com/u/4602056?s=128&amp;v=4" width="64" height="64" alt="jay23606" title="jay23606"></a>
 </p>
+
+## Giấy phép
+
+Mã do Lilyzono viết phát hành theo [Apache License 2.0](LICENSE). Mã, model, font và nhãn hiệu của bên thứ ba giữ điều khoản riêng: xem [NOTICE.md](NOTICE.md) và [site/licenses](site/licenses/). Dự án độc lập, không do NVIDIA hay nhà xuất bản nào bảo trợ. Chỉ xử lý tác phẩm bạn có quyền sử dụng.
+
+Bản chạy trong trình duyệt ở [lilyzono.pages.dev](https://lilyzono.pages.dev/) không được phát triển trong repo này.
