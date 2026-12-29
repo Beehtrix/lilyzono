@@ -1166,11 +1166,10 @@ pub fn plan(logits: &[f32], boxes: &[f32], width: u32, height: u32) -> Result<Pl
     let strong = selected_queries(logits);
     let retained: HashSet<u32> = strong.iter().map(|d| d.query).collect();
     let recovered = corroborated_lettering(logits, boxes, width, height, &retained);
-    let support: HashMap<u32, Vec<u32>> = recovered
+    let mut support: HashMap<u32, Vec<u32>> = recovered
         .iter()
         .map(|(d, support)| (d.query, support.clone()))
         .collect();
-    let recovered_queries: HashSet<u32> = support.keys().copied().collect();
     let detections: Vec<Detection> = strong
         .into_iter()
         .chain(recovered.into_iter().map(|(d, _)| d))
@@ -1193,6 +1192,8 @@ pub fn plan(logits: &[f32], boxes: &[f32], width: u32, height: u32) -> Result<Pl
         .filter(|d| d.rect.right > d.rect.left && d.rect.bottom > d.rect.top)
         .collect();
     let detections = suppress(detections);
+    // Lettering dropped above needs no masks, nor do the queries that agree.
+    support.retain(|query, _| detections.iter().any(|d| d.query == *query));
     let mut queries = Vec::new();
     let mut seen = HashSet::new();
     for d in &detections {
@@ -1225,8 +1226,8 @@ pub fn plan(logits: &[f32], boxes: &[f32], width: u32, height: u32) -> Result<Pl
         width,
         height,
         detections,
+        recovered: support.keys().copied().collect(),
         support,
-        recovered: recovered_queries,
         queries,
     })
 }
@@ -2049,6 +2050,32 @@ mod tests {
             !isolated_tail(&anchor, &proposal, &page),
             "line leaving the mask"
         );
+    }
+
+    #[test]
+    fn weak_lettering_inside_a_sure_line_leaves_with_the_queries_that_agree() {
+        let page = white(400, 400);
+        let mut logits = vec![-20.0; QUERIES * CLASSES];
+        let mut boxes = vec![0.0; QUERIES * 4];
+        // A line the model is sure of, and in its corner a weaker one that
+        // another query agrees on.
+        for (query, score) in [(0, 0.9), (1, 0.19), (2, 0.16)] {
+            logits[query * CLASSES] = logit(score);
+        }
+        boxes[..4].copy_from_slice(&[0.5, 0.5, 0.2, 0.2]);
+        boxes[4..8].copy_from_slice(&[0.45, 0.45, 0.06, 0.06]);
+        boxes[8..12].copy_from_slice(&[0.452, 0.45, 0.06, 0.06]);
+        let retained = HashSet::from([0]);
+        let weak = corroborated_lettering(&logits, &boxes, 400, 400, &retained);
+        assert_eq!(weak.len(), 1);
+        assert_eq!(weak[0].1, [2]);
+        let plan = plan(&logits, &boxes, 400, 400).unwrap();
+        assert!(!plan.mask_queries().contains(&2));
+        let ink = mask(160, 160, 240, 240, &[255; 80 * 80]);
+        let masks = (plan.mask_queries().iter())
+            .map(|&query| (query, ink.clone()))
+            .collect();
+        assert!(plan.finish(&masks, &page, true).is_ok());
     }
 
     #[test]
